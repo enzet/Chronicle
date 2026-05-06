@@ -636,3 +636,13 @@ class PecFlyEvent(
     equipment={"pec_fly_machine"},
 ):
     """Event representing pec fly machine exercise."""
+
+
+@dataclass
+class InclineDumbbellPressEvent(
+    ExerciseEvent,
+    command="incline_dumbbell_press",
+    muscle_groups={"chest/upper"},
+    equipment={"dumbbell", "incline_bench"},
+):
+    """Event representing incline dumbbell press exercise."""

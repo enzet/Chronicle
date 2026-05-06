@@ -10,4 +10,5 @@ cache
 commands.txt
 doc/
 output/
+syntax/chronicle.vim
 work/
