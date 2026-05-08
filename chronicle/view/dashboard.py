@@ -827,15 +827,18 @@ def _table_row(
         else:
             ts_list = [metric.thresholds] * _TABLE_DAYS
 
-        for v, ts in zip(last_14, ts_list, strict=True):
-            if v == 0.0:
+        for index, (value, ts) in enumerate(zip(last_14, ts_list, strict=True)):
+            if value == 0.0:
                 cells.append(f'<td class="cell" style="color:{_BORDER}"></td>')
             else:
-                r: float | None = _compute_r(v, ts)
+                r: float | None = _compute_r(value, ts)
                 last_r = r
                 style = _cell_style(r)
                 attr = f' style="{style}"' if style else ""
-                cells.append(f'<td{attr} class="cell"></td>')
+                if index == len(ts_list) - 1 and r:
+                    cells.append(f'<td{attr} class="cell">{float(r):.2f}</td>')
+                else:
+                    cells.append(f'<td{attr} class="cell"></td>')
 
     row = f'<tr><td class="label">{metric.label}</td>' + "".join(cells)
     if metric.key.startswith("muscle_") and metric.key.endswith("_day"):
