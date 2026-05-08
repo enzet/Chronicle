@@ -969,11 +969,11 @@ class Weights(Value):
     LBS_TO_KG: ClassVar[float] = 0.453592
 
     patterns: ClassVar[list[re.Pattern]] = [
-        re.compile(r"((\d+(\.\d+)?)kg)(,(\d+(\.\d+)?)kg)*"),
+        re.compile(r"((-?\d+(\.\d+)?)kg)(,(-?\d+(\.\d+)?)kg)*"),
         re.compile(r"(\d+)x(\d+(\.\d+)?)kg"),
-        re.compile(r"((\d+(\.\d+)?)lbs)(,(\d+(\.\d+)?)lbs)*"),
+        re.compile(r"((-?\d+(\.\d+)?)lbs)(,(-?\d+(\.\d+)?)lbs)*"),
         re.compile(r"(\d+)x(\d+(\.\d+)?)lbs"),
-        re.compile(r"((\d+(\.\d+)?)lb)(,(\d+(\.\d+)?)lb)*"),
+        re.compile(r"((-?\d+(\.\d+)?)lb)(,(-?\d+(\.\d+)?)lb)*"),
         re.compile(r"(\d+)x(\d+(\.\d+)?)lb"),
     ]
     extractors: ClassVar[list[Callable]] = [
