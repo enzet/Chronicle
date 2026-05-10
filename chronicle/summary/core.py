@@ -80,8 +80,8 @@ class Summary:
     )
     """Exercise repetition counts by exercise name."""
 
-    muscle_groups: defaultdict[str, int] = field(
-        default_factory=lambda: defaultdict(int)
+    muscle_groups: defaultdict[str, float] = field(
+        default_factory=lambda: defaultdict(float)
     )
     """Exercise session counts per WHO muscle group."""
 

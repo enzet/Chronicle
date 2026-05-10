@@ -109,8 +109,8 @@ def _shave_day_extractor(object_id: str) -> Callable[[Summary], float]:
     return lambda s: 1.0 if object_id in s.shaved else 0.0
 
 
-def _muscle_day_extractor(group: str) -> Callable[[Summary], float]:
-    return lambda s: 2.0 if s.muscle_groups.get(group, 0) >= 1 else 0.0
+def _muscle_extractor(group: str) -> Callable[[Summary], float]:
+    return lambda s: s.muscle_groups.get(group, 0) * 2
 
 
 _EXTRACTORS: dict[str, Callable[[Summary], float]] = {
@@ -486,9 +486,7 @@ def get_dashboard_data(timeline: Timeline, settings: Settings) -> DashboardData:
         if metric_id.startswith("shave_") and metric_id.endswith("_day"):
             return _shave_day_extractor(metric_id[len("shave_") : -len("_day")])
         if metric_id.startswith("muscle_") and metric_id.endswith("_day"):
-            return _muscle_day_extractor(
-                metric_id[len("muscle_") : -len("_day")]
-            )
+            return _muscle_extractor(metric_id[len("muscle_") : -len("_day")])
         return None
 
     for i, (day, _, summary) in enumerate(days):
@@ -835,7 +833,7 @@ def _table_row(
                 last_r = r
                 style = _cell_style(r)
                 attr = f' style="{style}"' if style else ""
-                if index == len(ts_list) - 1 and r:
+                if index >= len(ts_list) - 2 and r:
                     cells.append(f'<td{attr} class="cell">{float(r):.2f}</td>')
                 else:
                     cells.append(f'<td{attr} class="cell"></td>')

@@ -233,8 +233,14 @@ class ExerciseEvent(SportEvent):
     cardio, negligible ROM).
     """
 
-    muscle_groups: ClassVar[frozenset[str]] = frozenset()
-    """WHO muscle groups targeted by this exercise."""
+    muscle_groups: ClassVar[dict[str, float]] = {}
+    """Muscle groups trained by this exercise, mapped to their relative
+    contribution as a fraction (values should sum to 1.0).
+
+    Ratios are based on EMG studies and represent the approximate share of
+    work done by each muscle group. For example, squats:
+    {"legs/quads": 0.6, "legs/glutes": 0.4}.
+    """
 
     equipment: ClassVar[frozenset[str]] = frozenset()
     """Equipment required to perform this exercise."""
@@ -260,7 +266,7 @@ class ExerciseEvent(SportEvent):
     def __init_subclass__(
         cls,
         command: str | None = None,
-        muscle_groups: set[str] | frozenset[str] | None = None,
+        muscle_groups: dict[str, float] | None = None,
         equipment: set[str] | frozenset[str] | None = None,
         kcal_per_kg_rep: float | None = None,
         kcal_per_rep: float | None = None,
@@ -270,7 +276,7 @@ class ExerciseEvent(SportEvent):
         if command is not None:
             cls.arguments = ExerciseEvent.arguments.replace([command], command)
         if muscle_groups is not None:
-            cls.muscle_groups = frozenset(muscle_groups)
+            cls.muscle_groups = dict(muscle_groups)
         if equipment is not None:
             cls.equipment = frozenset(equipment)
         if kcal_per_kg_rep is not None:
@@ -306,8 +312,8 @@ class ExerciseEvent(SportEvent):
             and len(self.sets) >= self.min_sets_to_count
         ):
             summary.register_sport_session()
-            for group in self.muscle_groups:
-                summary.muscle_groups[group] += 1
+            for group, group_ratio in self.muscle_groups.items():
+                summary.muscle_groups[group] += group_ratio
 
         tonnage = self._compute_tonnage(summary.body_weight_kg)
         if tonnage is not None:
@@ -331,8 +337,8 @@ class HeavyLabourEvent(SportEvent):
     duration: Timedelta | None = None
     """Duration of the labour activity."""
 
-    muscle_groups: ClassVar[frozenset[str]] = frozenset()
-    """WHO muscle groups targeted by this activity."""
+    muscle_groups: ClassVar[dict[str, float]] = {}
+    """Muscle groups trained, mapped to relative contribution (sum 1.0)."""
 
     equipment: ClassVar[frozenset[str]] = frozenset()
     """Equipment required to perform this activity."""
@@ -348,24 +354,22 @@ class HeavyLabourEvent(SportEvent):
         super().register_summary(summary, ratio, is_main=is_main)
         if is_main:
             summary.register_sport_session()
-            for group in self.muscle_groups:
-                summary.muscle_groups[group] += 1
+            for group, group_ratio in self.muscle_groups.items():
+                summary.muscle_groups[group] += group_ratio
 
 
 @dataclass
 class StumpRemovalEvent(HeavyLabourEvent):
     """Event representing tree stump removal or heavy digging."""
 
-    muscle_groups: ClassVar[frozenset[str]] = frozenset(
-        {
-            "back/horizontal",
-            "legs/quads",
-            "arms/biceps",
-            "arms/triceps",
-            "core/stabilizers",
-            "shoulders/side",
-        }
-    )
+    muscle_groups: ClassVar[dict[str, float]] = {
+        "back/horizontal": 0.3,
+        "legs/quads": 0.25,
+        "arms/biceps": 0.15,
+        "arms/triceps": 0.1,
+        "core/stabilizers": 0.1,
+        "shoulders/side": 0.1,
+    }
 
     arguments: ClassVar[Arguments] = HeavyLabourEvent.arguments.replace(
         ["stump_removal"], "stump_removal"
@@ -376,7 +380,7 @@ class StumpRemovalEvent(HeavyLabourEvent):
 class SquatsEvent(
     ExerciseEvent,
     command="squats",
-    muscle_groups={"legs/quads", "legs/glutes"},
+    muscle_groups={"legs/quads": 0.6, "legs/glutes": 0.4},
     kcal_per_kg_rep=0.0061,  # ROM ~0.5 m
 ):
     """Event representing squats."""
@@ -388,7 +392,7 @@ class SquatsEvent(
 class ChinUpsEvent(
     ExerciseEvent,
     command="chin_ups",
-    muscle_groups={"arms/biceps", "back/vertical"},
+    muscle_groups={"back/vertical": 0.6, "arms/biceps": 0.4},
     equipment={"pull_up_bar"},
     kcal_per_kg_rep=0.0061,  # ROM ~0.5 m
 ):
@@ -401,7 +405,7 @@ class ChinUpsEvent(
 class SitUpsEvent(
     ExerciseEvent,
     command="sit_ups",
-    muscle_groups={"core/abs"},
+    muscle_groups={"core/abs": 1.0},
     kcal_per_kg_rep=0.0043,  # ROM ~0.35 m
 ):
     """Event representing sit ups."""
@@ -411,7 +415,7 @@ class SitUpsEvent(
 class SquatJumpsEvent(
     ExerciseEvent,
     command="squat_jumps",
-    muscle_groups={"legs/quads"},
+    muscle_groups={"legs/quads": 0.7, "legs/glutes": 0.3},
     kcal_per_kg_rep=0.0061,  # ROM ~0.5 m
 ):
     """Event representing squat jumps."""
@@ -423,7 +427,7 @@ class SquatJumpsEvent(
 class DipsEvent(
     ExerciseEvent,
     command="dips",
-    muscle_groups={"arms/triceps", "chest/mid"},
+    muscle_groups={"arms/triceps": 0.6, "chest/mid": 0.4},
     equipment={"dip_bars"},
     kcal_per_kg_rep=0.0049,  # ROM ~0.4 m
 ):
@@ -436,7 +440,11 @@ class DipsEvent(
 class PushUpsEvent(
     ExerciseEvent,
     command="push_ups",
-    muscle_groups={"chest/mid"},
+    muscle_groups={
+        "chest/mid": 0.7,
+        "arms/triceps": 0.2,
+        "shoulders/front": 0.1,
+    },
     kcal_per_kg_rep=0.0043,  # ROM ~0.35 m
 ):
     """Event representing push ups."""
@@ -445,10 +453,26 @@ class PushUpsEvent(
 
 
 @dataclass
+class DeclinePushUpsEvent(
+    ExerciseEvent,
+    command="decline_push_ups",
+    muscle_groups={
+        "chest/upper": 0.65,
+        "arms/triceps": 0.25,
+        "shoulders/front": 0.1,
+    },
+    kcal_per_kg_rep=0.0043,  # ROM ~0.35 m
+):
+    """Event representing decline push ups (feet elevated)."""
+
+    bodyweight_fraction: ClassVar[float | None] = 0.75
+
+
+@dataclass
 class JumpingJacksEvent(
     ExerciseEvent,
     command="jumping_jacks",
-    muscle_groups={"legs/quads"},
+    muscle_groups={"legs/quads": 1.0},
     kcal_per_rep=0.1,
 ):
     """Event representing jumping jacks."""
@@ -458,7 +482,7 @@ class JumpingJacksEvent(
 class HandGripsEvent(
     ExerciseEvent,
     command="hand_grips",
-    muscle_groups={"arms/biceps"},
+    muscle_groups={"arms/biceps": 1.0},
     equipment={"hand_gripper"},
     kcal_per_rep=0.01,
 ):
@@ -469,7 +493,7 @@ class HandGripsEvent(
 class BurpeeEvent(
     ExerciseEvent,
     command="burpee",
-    muscle_groups={"legs/quads", "core/stabilizers"},
+    muscle_groups={"legs/quads": 0.5, "core/stabilizers": 0.5},
     kcal_per_rep=0.5,
 ):
     """Event representing burpees."""
@@ -479,7 +503,7 @@ class BurpeeEvent(
 class RussianTwistsEvent(
     ExerciseEvent,
     command="russian_twists",
-    muscle_groups={"core/obliques"},
+    muscle_groups={"core/obliques": 1.0},
     kcal_per_rep=0.05,
 ):
     """Event representing russian twists."""
@@ -489,7 +513,7 @@ class RussianTwistsEvent(
 class PecDeckEvent(
     ExerciseEvent,
     command="pec_deck",
-    muscle_groups={"chest/mid"},
+    muscle_groups={"chest/mid": 1.0},
     equipment={"pec_deck_machine"},
     kcal_per_kg_rep=0.0061,  # ROM ~0.5 m arc
 ):
@@ -500,7 +524,7 @@ class PecDeckEvent(
 class LegExtensionEvent(
     ExerciseEvent,
     command="leg_extension",
-    muscle_groups={"legs/quads"},
+    muscle_groups={"legs/quads": 1.0},
     equipment={"leg_extension_machine"},
     kcal_per_kg_rep=0.0055,  # ROM ~0.45 m
 ):
@@ -511,7 +535,7 @@ class LegExtensionEvent(
 class BarbellCurlEvent(
     ExerciseEvent,
     command="barbell_curl",
-    muscle_groups={"arms/biceps"},
+    muscle_groups={"arms/biceps": 1.0},
     equipment={"barbell"},
     kcal_per_kg_rep=0.0043,  # ROM ~0.35 m
 ):
@@ -522,7 +546,7 @@ class BarbellCurlEvent(
 class BarbellBenchPressEvent(
     ExerciseEvent,
     command="barbell_bench_press",
-    muscle_groups={"chest/mid"},
+    muscle_groups={"chest/mid": 0.7, "arms/triceps": 0.3},
     equipment={"barbell", "bench"},
     kcal_per_kg_rep=0.0055,  # ROM ~0.45 m
 ):
@@ -533,7 +557,7 @@ class BarbellBenchPressEvent(
 class DeclineSitUpsEvent(
     ExerciseEvent,
     command="decline_sit_ups",
-    muscle_groups={"core/abs"},
+    muscle_groups={"core/abs": 1.0},
     equipment={"decline_bench"},
     kcal_per_kg_rep=0.0043,  # ROM ~0.35 m
 ):
@@ -544,7 +568,7 @@ class DeclineSitUpsEvent(
 class DumbbellLateralRaiseEvent(
     ExerciseEvent,
     command="dumbbell_lateral_raise",
-    muscle_groups={"shoulders/side"},
+    muscle_groups={"shoulders/side": 1.0},
     equipment={"dumbbell"},
     kcal_per_kg_rep=0.0067,  # ROM ~0.55 m arc
 ):
@@ -555,7 +579,7 @@ class DumbbellLateralRaiseEvent(
 class SupermanEvent(
     ExerciseEvent,
     command="superman",
-    muscle_groups={"core/extension"},
+    muscle_groups={"core/extension": 1.0},
     kcal_per_rep=0.04,
 ):
     """Event representing superman exercise."""
@@ -565,7 +589,7 @@ class SupermanEvent(
 class SeatedLegCurlEvent(
     ExerciseEvent,
     command="seated_leg_curl",
-    muscle_groups={"legs/hamstrings"},
+    muscle_groups={"legs/hamstrings": 1.0},
     equipment={"seated_leg_curl_machine"},
     kcal_per_kg_rep=0.0055,  # ROM ~0.45 m
 ):
@@ -576,7 +600,7 @@ class SeatedLegCurlEvent(
 class LatPulldownsEvent(
     ExerciseEvent,
     command="lat_pulldowns",
-    muscle_groups={"back/vertical"},
+    muscle_groups={"back/vertical": 0.7, "arms/biceps": 0.3},
     equipment={"lat_machine"},
     kcal_per_kg_rep=0.0061,  # ROM ~0.5 m
 ):
@@ -587,7 +611,7 @@ class LatPulldownsEvent(
 class CrunchesEvent(
     ExerciseEvent,
     command="crunches",
-    muscle_groups={"core/abs"},
+    muscle_groups={"core/abs": 1.0},
     kcal_per_kg_rep=0.0024,  # ROM ~0.2 m
 ):
     """Event representing crunches."""
@@ -597,7 +621,7 @@ class CrunchesEvent(
 class StandingCalfRaisesEvent(
     ExerciseEvent,
     command="standing_calf_raises",
-    muscle_groups={"calves"},
+    muscle_groups={"calves": 1.0},
     kcal_per_kg_rep=0.0018,  # ROM ~0.15 m
 ):
     """Event representing standing calf raises."""
@@ -607,7 +631,7 @@ class StandingCalfRaisesEvent(
 class RomanChairEvent(
     ExerciseEvent,
     command="roman_chair",
-    muscle_groups={"back/vertical", "core/extension"},
+    muscle_groups={"back/vertical": 0.6, "core/extension": 0.4},
     equipment={"roman_chair"},
     kcal_per_kg_rep=0.0049,  # ROM ~0.4 m
 ):
@@ -618,7 +642,7 @@ class RomanChairEvent(
 class RearDeltPecFlyEvent(
     ExerciseEvent,
     command="rear_delt_pec_fly",
-    muscle_groups={"shoulders/rear"},
+    muscle_groups={"shoulders/rear": 1.0},
     equipment={"rear_delt_pec_fly_machine"},
     kcal_per_kg_rep=0.0061,  # ROM ~0.5 m arc
 ):
@@ -629,7 +653,7 @@ class RearDeltPecFlyEvent(
 class DumbbellCurlEvent(
     ExerciseEvent,
     command="dumbbell_curl",
-    muscle_groups={"arms/biceps"},
+    muscle_groups={"arms/biceps": 1.0},
     equipment={"dumbbell"},
     kcal_per_kg_rep=0.0043,  # ROM ~0.35 m
 ):
@@ -640,7 +664,7 @@ class DumbbellCurlEvent(
 class LegPressEvent(
     ExerciseEvent,
     command="leg_press",
-    muscle_groups={"legs/quads", "legs/glutes"},
+    muscle_groups={"legs/quads": 0.6, "legs/glutes": 0.4},
     equipment={"leg_press_machine"},
     kcal_per_kg_rep=0.0049,  # ROM ~0.4 m
 ):
@@ -651,7 +675,7 @@ class LegPressEvent(
 class ProneLegCurlEvent(
     ExerciseEvent,
     command="prone_leg_curl",
-    muscle_groups={"legs/hamstrings"},
+    muscle_groups={"legs/hamstrings": 1.0},
     equipment={"prone_leg_curl_machine"},
     kcal_per_kg_rep=0.0055,  # ROM ~0.45 m
 ):
@@ -662,7 +686,7 @@ class ProneLegCurlEvent(
 class SteeringWheelEvent(
     ExerciseEvent,
     command="steering_wheel",
-    muscle_groups={"shoulders/side"},
+    muscle_groups={"shoulders/side": 1.0},
     equipment={"plate"},
     kcal_per_rep=0.05,
 ):
@@ -673,7 +697,7 @@ class SteeringWheelEvent(
 class DumbbellOverheadTricepExtensionEvent(
     ExerciseEvent,
     command="dumbbell_overhead_tricep_extension",
-    muscle_groups={"arms/triceps"},
+    muscle_groups={"arms/triceps": 1.0},
     equipment={"dumbbell"},
     kcal_per_kg_rep=0.0043,  # ROM ~0.35 m
 ):
@@ -684,7 +708,7 @@ class DumbbellOverheadTricepExtensionEvent(
 class DeadBugEvent(
     ExerciseEvent,
     command="dead_bug",
-    muscle_groups={"core/stabilizers"},
+    muscle_groups={"core/stabilizers": 1.0},
     kcal_per_rep=0.04,
 ):
     """Event representing dead bug exercise."""
@@ -694,7 +718,7 @@ class DeadBugEvent(
 class DumbbellOverheadPressEvent(
     ExerciseEvent,
     command="dumbbell_overhead_press",
-    muscle_groups={"shoulders/side"},
+    muscle_groups={"shoulders/side": 0.7, "arms/triceps": 0.3},
     equipment={"dumbbell"},
     kcal_per_kg_rep=0.0049,  # ROM ~0.4 m
 ):
@@ -705,7 +729,7 @@ class DumbbellOverheadPressEvent(
 class LowRowEvent(
     ExerciseEvent,
     command="low_row",
-    muscle_groups={"back/horizontal"},
+    muscle_groups={"back/horizontal": 0.7, "arms/biceps": 0.3},
     equipment={"low_row_machine"},
     kcal_per_kg_rep=0.0049,  # ROM ~0.4 m
 ):
@@ -716,7 +740,7 @@ class LowRowEvent(
 class PecFlyEvent(
     ExerciseEvent,
     command="pec_fly",
-    muscle_groups={"chest/mid"},
+    muscle_groups={"chest/mid": 1.0},
     equipment={"pec_fly_machine"},
     kcal_per_kg_rep=0.0061,  # ROM ~0.5 m arc
 ):
@@ -727,7 +751,7 @@ class PecFlyEvent(
 class InclineDumbbellPressEvent(
     ExerciseEvent,
     command="incline_dumbbell_press",
-    muscle_groups={"chest/upper"},
+    muscle_groups={"chest/upper": 0.7, "arms/triceps": 0.3},
     equipment={"dumbbell", "incline_bench"},
     kcal_per_kg_rep=0.0055,  # ROM ~0.45 m
 ):
