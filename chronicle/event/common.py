@@ -956,3 +956,32 @@ class PostEvent(Event):
         if is_main:
             service_id = self.service.id if self.service else "unknown"
             summary.posts[service_id] += 1
+
+
+@dataclass
+class SmokeEvent(Event):
+    """Event representing smoking."""
+
+    object_: str | None = "cigarette"
+    """Type of smoked item: cigarette or cigare."""
+
+    count: int = 1
+    """Number of items smoked."""
+
+    arguments: ClassVar[Arguments] = (
+        Arguments(["smoke"], "smoke")
+        .add(
+            Argument(
+                "object_",
+                patterns=[re.compile(r"(cigarette|cigare)")],
+            )
+        )
+        .add(
+            Argument(
+                "count",
+                patterns=[re.compile(r"x(\d+)")],
+                extractors=[lambda x: int(x(1))],
+                command_printer=lambda x: f"x{x}",
+            )
+        )
+    )
