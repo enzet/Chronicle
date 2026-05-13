@@ -353,14 +353,10 @@ def main() -> None:
         from chronicle.view.dashboard import (
             DASHBOARD_CSS_PATH,
             generate_dashboard_html,
-            generate_dashboard_svg,
         )
 
         output_path = arguments.output
-        if output_path and output_path.endswith(".html"):
-            content = generate_dashboard_html(timeline, settings)
-        else:
-            content = generate_dashboard_svg(timeline, settings)
+        content = generate_dashboard_html(timeline, settings)
         if output_path:
             Path(output_path).write_text(content, encoding="utf-8")
             if output_path.endswith(".html"):

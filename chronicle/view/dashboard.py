@@ -15,6 +15,12 @@ from chronicle.view.sport import SportViewer
 
 DASHBOARD_CSS_PATH: Path = Path(__file__).parent / "dashboard.css"
 
+_RUSSIAN = Language.from_json("ru")
+_ENGLISH = Language.from_json("en")
+_KNOWN_LANGUAGES = {_RUSSIAN, _ENGLISH}
+DAY_THRESHOLD: int = 5
+
+
 local_timezone = datetime.now().astimezone().tzinfo
 _TABLE_DAYS: int = int(
     (
@@ -73,6 +79,35 @@ class MetricData:
     thresholds_series: list[Thresholds] | None = None
     discrete_thresholds: DiscreteThresholds | None = None
 
+    def get_card(self, index: int) -> str:
+        """Return an SVG element containing the sparkline graph."""
+        sparkline_x = 1
+        sparkline_y = 1
+        clip_id = f"g{index}"
+        parts: list[str] = [
+            f'<svg xmlns="http://www.w3.org/2000/svg"'
+            f' width="{_CARD_WIDTH}" height="{_GRAPH_CARD_HEIGHT}"'
+            f' viewBox="0 0 {_CARD_WIDTH} {_GRAPH_CARD_HEIGHT}">',
+            f'<clipPath id="{clip_id}">'
+            f'<rect x="{sparkline_x}" y="{sparkline_y}"'
+            f' width="{_SPARKLINE_WIDTH}" height="{_SPARKLINE_HEIGHT}"/>'
+            f"</clipPath>",
+            f'<g clip-path="url(#{clip_id})">',
+            _sparkline_svg(
+                self.values,
+                self.today,
+                self.thresholds,
+                self.alpha,
+                sparkline_x,
+                sparkline_y,
+                self.thresholds_series,
+                self.discrete_thresholds,
+            ),
+            "</g>",
+            "</svg>",
+        ]
+        return "\n".join(parts)
+
 
 @dataclass
 class DashboardData:
@@ -88,6 +123,8 @@ class DashboardData:
         today_start: datetime = datetime(
             now.year, now.month, now.day, tzinfo=local_timezone
         )
+        if now.hour < DAY_THRESHOLD:
+            today_start += timedelta(days=-1)
 
         history_start: datetime = now - timedelta(days=700)
         history_filter = Timeline.get_filter(history_start, None)
@@ -270,13 +307,6 @@ class DashboardData:
         return x
 
 
-local_timezone = datetime.now().astimezone().tzinfo
-
-_RUSSIAN = Language.from_json("ru")
-_ENGLISH = Language.from_json("en")
-_KNOWN_LANGUAGES = {_RUSSIAN, _ENGLISH}
-
-
 def _post_extractor(service_id: str) -> Callable[[Summary], float]:
     return lambda s: float(s.posts.get(service_id, 0))
 
@@ -404,6 +434,7 @@ _PADDING = 16
 _HEADER_HEIGHT = 32
 _SPARKLINE_WIDTH = _CARD_WIDTH - 16
 _SPARKLINE_HEIGHT = 88
+_GRAPH_CARD_HEIGHT = _SPARKLINE_HEIGHT + 2
 
 # Colours
 _BACKGROUND = "#F5F5F5"
@@ -630,116 +661,6 @@ def _mifflin_bmr(
     return base + 5.0 if sex == "male" else base - 161.0
 
 
-def _render_cards(
-    metrics: list[MetricData],
-    content_y: int,
-    parts: list[str],
-    id_prefix: str,
-) -> int:
-    """Render a grid of sparkline cards; return updated content_y."""
-    for index, metric in enumerate(metrics):
-        column = index % _COLUMNS
-        row = index // _COLUMNS
-        card_x = _PADDING + column * (_CARD_WIDTH + _GAP)
-        card_y = content_y + row * (_CARD_HEIGHT + _GAP)
-
-        parts.append(
-            f'<rect x="{card_x}" y="{card_y}"'
-            f' width="{_CARD_WIDTH}" height="{_CARD_HEIGHT}"'
-            f' rx="6" fill="{_SURFACE}" stroke="{_BORDER}" stroke-width="1"/>'
-        )
-        parts.append(
-            f'<text x="{card_x + 8}" y="{card_y + 16 + 6}"'
-            f' font-size="16" fill="black" font-weight="normal">'
-            f"{metric.label}</text>"
-        )
-
-        all_values = [*metric.values, metric.today]
-
-        if metric.discrete_thresholds is not None:
-            color = _discrete_color(all_values, metric.discrete_thresholds)
-            today_int = int(metric.today)
-            value_str = (
-                f"{today_int}\u202f{metric.unit}" if today_int > 0 else "\u2014"
-            )
-        else:
-            smoothed = _make_ema(all_values, metric.alpha)
-            color = _metric_color(smoothed[-1], metric.thresholds)
-            last_value = smoothed[-1]
-            if last_value > 0:
-                num = (
-                    str(int(last_value))
-                    if last_value == int(last_value)
-                    else f"{last_value:.2f}"
-                )
-                value_str = f"{num}\u202f{metric.unit}"
-            else:
-                value_str = "\u2014"
-
-        parts.append(
-            f'<text x="{card_x + _CARD_WIDTH - 8}" y="{card_y + 16}"'
-            f' font-size="9" fill="{color}" font-weight="600"'
-            f' text-anchor="end">{value_str}</text>'
-        )
-
-        clip_id = f"{id_prefix}{index}"
-        sparkline_x = card_x + 8
-        sparkline_y = card_y + _HEADER_HEIGHT
-        parts.append(
-            f'<clipPath id="{clip_id}">'
-            f'<rect x="{sparkline_x}" y="{sparkline_y}"'
-            f' width="{_SPARKLINE_WIDTH}" height="{_SPARKLINE_HEIGHT}"/>'
-            f"</clipPath>"
-        )
-        parts.append(f'<g clip-path="url(#{clip_id})">')
-        parts.append(
-            _sparkline_svg(
-                metric.values,
-                metric.today,
-                metric.thresholds,
-                metric.alpha,
-                sparkline_x,
-                sparkline_y,
-                metric.thresholds_series,
-                metric.discrete_thresholds,
-            )
-        )
-        parts.append("</g>")
-
-    row_count = (len(metrics) + _COLUMNS - 1) // _COLUMNS
-    return content_y + row_count * _CARD_HEIGHT + max(0, row_count - 1) * _GAP
-
-
-def generate_dashboard_svg(timeline: Timeline, settings: Settings) -> str:
-    """Generate a static SVG dashboard from timeline data."""
-
-    data: DashboardData = DashboardData(timeline, settings)
-    metrics: list[MetricData] = data.get_metrics()
-
-    row_count = (len(metrics) + _COLUMNS - 1) // _COLUMNS
-    total_width = _COLUMNS * _CARD_WIDTH + (_COLUMNS - 1) * _GAP + 2 * _PADDING
-    header_height = 28
-    cards_height = row_count * _CARD_HEIGHT + max(0, row_count - 1) * _GAP
-    total_height = header_height + _PADDING + cards_height + _PADDING
-
-    parts: list[str] = []
-    parts.append(
-        f'<svg xmlns="http://www.w3.org/2000/svg"'
-        f' width="{total_width}" height="{total_height}"'
-        f' viewBox="0 0 {total_width} {total_height}">'
-    )
-    parts.append('<style>text {font-family: "SF Pro", "Inter";}</style>')
-    parts.append(
-        f'<rect width="{total_width}" height="{total_height}"'
-        f' fill="{_BACKGROUND}"/>'
-    )
-
-    _render_cards(metrics, header_height + _PADDING, parts, "c")
-
-    parts.append("</svg>")
-    return "\n".join(parts)
-
-
 def _compute_r(value: float, thresholds: Thresholds) -> float | None:
     """Compute a normalized health score from 0 to 3.
 
@@ -939,25 +860,40 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
 def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
     """Generate a static HTML page with inline SVG and 14-day metrics table."""
 
-    svg: str = generate_dashboard_svg(timeline, settings)
     data: DashboardData = DashboardData(timeline, settings)
-
     sport_viewer: SportViewer = SportViewer(timeline)
     food_viewer: FoodViewer = FoodViewer(timeline)
 
-    hystograms: str = ""
-    for metrics in data.metrics.values():
+    card_parts: list[str] = []
+    i = 0
+    for section_label, metrics in data.metrics.items():
+        card_parts.append('<div class="section">')
+        card_parts.append(f'<h3 class="section-label">{section_label}</h3>')
+        card_parts.append(
+            f'<div style="display:flex;flex-wrap:wrap;gap:{_GAP}px;">'
+        )
+        for metric in metrics:
+            card_parts.append(
+                f"<div>"
+                f'<div class="card-label">{metric.label}</div>'
+                f"{metric.get_card(i)}"
+                f"</div>"
+            )
+            i += 1
+        card_parts.append("</div>")
+        card_parts.append("</div>")
         rows: list[tuple[str, float | None]] = [
             _table_row(m, sport_viewer) for m in metrics
         ]
         table_body = "".join(
             x for x, y in sorted(rows, key=lambda z: z[1] or 0.0)
         )
-        hystograms += (
+        card_parts.append(
             f'<table class="hystogram">\n'
             f"<tbody>{table_body}</tbody>\n"
             "</table>\n"
         )
+    svg_cards = "\n".join(card_parts)
 
     return (
         (
@@ -965,8 +901,7 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
             '<meta charset="utf-8">\n<title>Dashboard</title>\n'
             '<link rel="stylesheet" href="dashboard.css">\n</head>\n'
             "<body>\n"
-            f"{hystograms}\n"
-            f"{svg}\n"
+            f"{svg_cards}\n"
         )
         + sport_viewer.get_html_exercises()
         + sport_viewer.get_html_exercises_by_subgroup()

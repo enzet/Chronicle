@@ -6,3 +6,4 @@ td.cell, th.cell {border: none; padding: 0 1px;}
 th {font-weight: bold;}
 table.hystogram tr td {font-size: 11px; padding: 0 3px;}
 .unit {color: #999999; font-weight: 400; font-size: 9px;}
+.card-label {font-size: 11px; color: #666; margin-bottom: 2px;}

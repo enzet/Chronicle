@@ -279,9 +279,6 @@ class Timeline:
             summary.body_weight_kg = self.get_weight(point_end)
             result_dict[point_start] = ([], summary)
 
-        assert points[0][0] == start_point
-        assert points[-1][1] == end_point
-
         for event in filtered_events:
             if event.is_planned:
                 continue
