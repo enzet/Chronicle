@@ -79,7 +79,195 @@ class DashboardData:
     """Aggregated data returned by get_dashboard_data."""
 
     timestamp: str
-    metrics: list[MetricData]
+    metrics: dict[str, list[MetricData]]
+
+    def __init__(self, timeline: Timeline, settings: Settings) -> None:
+        """Extract dashboard data from the timeline."""
+
+        now: datetime = datetime.now().astimezone()
+        today_start: datetime = datetime(
+            now.year, now.month, now.day, tzinfo=local_timezone
+        )
+
+        history_start: datetime = now - timedelta(days=700)
+        history_filter = Timeline.get_filter(history_start, None)
+        days = list(timeline.get_events_by_day(history_filter))
+
+        sections_config: list[dict] = settings.get("dashboard", {}).get(
+            "sections", []
+        )
+        all_metric_ids: set[str] = {
+            m["id"] for sec in sections_config for m in sec.get("metrics", [])
+        }
+        # Always extract these to support dynamic energy thresholds.
+        ids_to_extract: set[str] = all_metric_ids | {
+            "energy_expenditure",
+            "move_energy",
+            "body_weight_kg",
+        }
+
+        raw_values: dict[str, list[float]] = {
+            metric_id: [] for metric_id in ids_to_extract
+        }
+        today_index: int | None = None
+
+        def _get_extractor(metric_id: str) -> Callable[[Summary], float] | None:
+            if metric_id in _EXTRACTORS:
+                return _EXTRACTORS[metric_id]
+            if metric_id.startswith("post_count_"):
+                return _post_extractor(metric_id[len("post_count_") :])
+            if metric_id.startswith("post_day_"):
+                return _post_day_extractor(metric_id[len("post_day_") :])
+            if metric_id.startswith("clean_") and metric_id.endswith("_day"):
+                return _clean_day_extractor(
+                    metric_id[len("clean_") : -len("_day")]
+                )
+            if metric_id.startswith("cut_") and metric_id.endswith("_day"):
+                return _cut_day_extractor(metric_id[len("cut_") : -len("_day")])
+            if metric_id.startswith("shave_") and metric_id.endswith("_day"):
+                return _shave_day_extractor(
+                    metric_id[len("shave_") : -len("_day")]
+                )
+            if metric_id.startswith("muscle_") and metric_id.endswith("_day"):
+                return _muscle_extractor(
+                    metric_id[len("muscle_") : -len("_day")]
+                )
+            return None
+
+        for i, (day, _, summary) in enumerate(days):
+            for metric_id in ids_to_extract:
+                extractor = _get_extractor(metric_id)
+                raw_values[metric_id].append(
+                    extractor(summary) if extractor else 0.0
+                )
+            if day >= today_start:
+                today_index = i
+                break
+
+        self.metrics: dict[str, list[MetricData]] = {}
+
+        for section_config in sections_config:
+            self.metrics[section_config["label"]] = []
+            for metric_config in section_config.get("metrics", []):
+                metric_id = metric_config["id"]
+                all_vals = raw_values.get(metric_id, [])
+                if today_index is not None:
+                    values = all_vals[:today_index]
+                    today_value = (
+                        all_vals[today_index]
+                        if today_index < len(all_vals)
+                        else 0.0
+                    )
+                else:
+                    values = all_vals
+                    today_value = 0.0
+
+                def _lv(cfg: dict, key: str) -> float | None:
+                    v = cfg.get(key)
+                    if v is None or isinstance(v, dict):
+                        return None
+                    return float(v)
+
+                def _wc(cfg: dict, key: str) -> WindowCondition | None:
+                    v = cfg.get(key)
+                    if isinstance(v, dict):
+                        return WindowCondition(
+                            count=int(v["count"]), days=int(v["days"])
+                        )
+                    return None
+
+                is_discrete = metric_config.get("type") == "discrete"
+                discrete_thresholds: DiscreteThresholds | None = None
+                if is_discrete:
+                    discrete_thresholds = DiscreteThresholds(
+                        hard_min=_wc(metric_config, "hard_min"),
+                        soft_min=_wc(metric_config, "soft_min"),
+                        goal=_wc(metric_config, "goal"),
+                    )
+
+                thresholds = Thresholds(
+                    hard_min=_lv(metric_config, "hard_min"),
+                    soft_min=_lv(metric_config, "soft_min"),
+                    goal=_lv(metric_config, "goal"),
+                    soft_max=_lv(metric_config, "soft_max"),
+                    hard_max=_lv(metric_config, "hard_max"),
+                )
+                # For the energy metric, build per-day thresholds using the
+                # Mifflin-St Jeor BMR adjusted by daily energy expenditure.
+                series: list[Thresholds] | None = None
+                if metric_id == "energy" and today_index is not None:
+                    height_cm = float(settings.get("height", 170))
+                    age = int(settings.get("age", 30))
+                    sex_raw = str(settings.get("sex", "male"))
+                    if sex_raw not in ("male", "female"):
+                        raise ValueError
+                    sex: Literal["male", "female"] = cast(
+                        "Literal['male', 'female']", sex_raw
+                    )
+                    weights = raw_values.get("body_weight_kg", [])
+                    expenditures = [
+                        e + m
+                        for e, m in zip(
+                            raw_values["energy_expenditure"],
+                            raw_values["move_energy"],
+                            strict=False,
+                        )
+                    ]
+                    fallback_l2 = float(metric_config.get("soft_min", 0.0))
+                    series = []
+                    for j, expenditure in enumerate(expenditures):
+                        w = weights[j] if j < len(weights) else 0.0
+                        bmr = (
+                            _mifflin_bmr(w, height_cm, age, sex)
+                            if w > 0
+                            else fallback_l2
+                        )
+                        series.append(
+                            Thresholds(
+                                hard_min=bmr + expenditure,
+                                soft_min=bmr + expenditure + 200.0,
+                                goal=bmr + expenditure + 500.0,
+                            )
+                        )
+                    today_weight = (
+                        weights[today_index]
+                        if today_index < len(weights)
+                        else 0.0
+                    )
+                    today_bmr = (
+                        _mifflin_bmr(today_weight, height_cm, age, sex)
+                        if today_weight > 0
+                        else fallback_l2
+                    )
+                    today_expenditure = (
+                        expenditures[today_index]
+                        if today_index < len(expenditures)
+                        else 0.0
+                    )
+                    thresholds.soft_min = today_bmr + today_expenditure
+                    if thresholds.goal is not None:
+                        thresholds.goal = thresholds.soft_min + 200.0
+                self.metrics[section_config["label"]].append(
+                    MetricData(
+                        key=metric_id,
+                        label=metric_config.get("label", metric_id),
+                        unit=metric_config.get("unit", ""),
+                        alpha=float(metric_config.get("alpha", 0.9)),
+                        values=values,
+                        today=round(today_value, 2),
+                        thresholds=thresholds,
+                        thresholds_series=series,
+                        discrete_thresholds=discrete_thresholds,
+                    )
+                )
+
+        self.timestamp = now.isoformat()
+
+    def get_metrics(self) -> list[MetricData]:
+        x = []
+        for y in self.metrics.values():
+            x += y
+        return x
 
 
 local_timezone = datetime.now().astimezone().tzinfo
@@ -442,180 +630,6 @@ def _mifflin_bmr(
     return base + 5.0 if sex == "male" else base - 161.0
 
 
-def get_dashboard_data(timeline: Timeline, settings: Settings) -> DashboardData:
-    """Extract dashboard data from the timeline."""
-
-    now: datetime = datetime.now().astimezone()
-    today_start: datetime = datetime(
-        now.year, now.month, now.day, tzinfo=local_timezone
-    )
-
-    history_start: datetime = now - timedelta(days=700)
-    history_filter = Timeline.get_filter(history_start, None)
-    days = list(timeline.get_events_by_day(history_filter))
-
-    sections_config: list[dict] = settings.get("dashboard", {}).get(
-        "sections", []
-    )
-    all_metric_ids: set[str] = {
-        m["id"] for sec in sections_config for m in sec.get("metrics", [])
-    }
-    # Always extract these to support dynamic energy thresholds.
-    ids_to_extract: set[str] = all_metric_ids | {
-        "energy_expenditure",
-        "move_energy",
-        "body_weight_kg",
-    }
-
-    raw_values: dict[str, list[float]] = {
-        metric_id: [] for metric_id in ids_to_extract
-    }
-    today_index: int | None = None
-
-    def _get_extractor(metric_id: str) -> Callable[[Summary], float] | None:
-        if metric_id in _EXTRACTORS:
-            return _EXTRACTORS[metric_id]
-        if metric_id.startswith("post_count_"):
-            return _post_extractor(metric_id[len("post_count_") :])
-        if metric_id.startswith("post_day_"):
-            return _post_day_extractor(metric_id[len("post_day_") :])
-        if metric_id.startswith("clean_") and metric_id.endswith("_day"):
-            return _clean_day_extractor(metric_id[len("clean_") : -len("_day")])
-        if metric_id.startswith("cut_") and metric_id.endswith("_day"):
-            return _cut_day_extractor(metric_id[len("cut_") : -len("_day")])
-        if metric_id.startswith("shave_") and metric_id.endswith("_day"):
-            return _shave_day_extractor(metric_id[len("shave_") : -len("_day")])
-        if metric_id.startswith("muscle_") and metric_id.endswith("_day"):
-            return _muscle_extractor(metric_id[len("muscle_") : -len("_day")])
-        return None
-
-    for i, (day, _, summary) in enumerate(days):
-        for metric_id in ids_to_extract:
-            extractor = _get_extractor(metric_id)
-            raw_values[metric_id].append(
-                extractor(summary) if extractor else 0.0
-            )
-        if day >= today_start:
-            today_index = i
-            break
-
-    all_metrics: list[MetricData] = []
-
-    for section_config in sections_config:
-        for metric_config in section_config.get("metrics", []):
-            metric_id = metric_config["id"]
-            all_vals = raw_values.get(metric_id, [])
-            if today_index is not None:
-                values = all_vals[:today_index]
-                today_value = (
-                    all_vals[today_index]
-                    if today_index < len(all_vals)
-                    else 0.0
-                )
-            else:
-                values = all_vals
-                today_value = 0.0
-
-            def _lv(cfg: dict, key: str) -> float | None:
-                v = cfg.get(key)
-                if v is None or isinstance(v, dict):
-                    return None
-                return float(v)
-
-            def _wc(cfg: dict, key: str) -> WindowCondition | None:
-                v = cfg.get(key)
-                if isinstance(v, dict):
-                    return WindowCondition(
-                        count=int(v["count"]), days=int(v["days"])
-                    )
-                return None
-
-            is_discrete = metric_config.get("type") == "discrete"
-            discrete_thresholds: DiscreteThresholds | None = None
-            if is_discrete:
-                discrete_thresholds = DiscreteThresholds(
-                    hard_min=_wc(metric_config, "hard_min"),
-                    soft_min=_wc(metric_config, "soft_min"),
-                    goal=_wc(metric_config, "goal"),
-                )
-
-            thresholds = Thresholds(
-                hard_min=_lv(metric_config, "hard_min"),
-                soft_min=_lv(metric_config, "soft_min"),
-                goal=_lv(metric_config, "goal"),
-                soft_max=_lv(metric_config, "soft_max"),
-                hard_max=_lv(metric_config, "hard_max"),
-            )
-            # For the energy metric, build per-day thresholds using the
-            # Mifflin-St Jeor BMR adjusted by daily energy expenditure.
-            series: list[Thresholds] | None = None
-            if metric_id == "energy" and today_index is not None:
-                height_cm = float(settings.get("height", 170))
-                age = int(settings.get("age", 30))
-                sex_raw = str(settings.get("sex", "male"))
-                if sex_raw not in ("male", "female"):
-                    raise ValueError
-                sex: Literal["male", "female"] = cast(
-                    "Literal['male', 'female']", sex_raw
-                )
-                weights = raw_values.get("body_weight_kg", [])
-                expenditures = [
-                    e + m
-                    for e, m in zip(
-                        raw_values["energy_expenditure"],
-                        raw_values["move_energy"],
-                        strict=False,
-                    )
-                ]
-                fallback_l2 = float(metric_config.get("soft_min", 0.0))
-                series = []
-                for j, expenditure in enumerate(expenditures):
-                    w = weights[j] if j < len(weights) else 0.0
-                    bmr = (
-                        _mifflin_bmr(w, height_cm, age, sex)
-                        if w > 0
-                        else fallback_l2
-                    )
-                    series.append(
-                        Thresholds(
-                            hard_min=bmr + expenditure,
-                            soft_min=bmr + expenditure + 200.0,
-                            goal=bmr + expenditure + 500.0,
-                        )
-                    )
-                today_weight = (
-                    weights[today_index] if today_index < len(weights) else 0.0
-                )
-                today_bmr = (
-                    _mifflin_bmr(today_weight, height_cm, age, sex)
-                    if today_weight > 0
-                    else fallback_l2
-                )
-                today_expenditure = (
-                    expenditures[today_index]
-                    if today_index < len(expenditures)
-                    else 0.0
-                )
-                thresholds.soft_min = today_bmr + today_expenditure
-                if thresholds.goal is not None:
-                    thresholds.goal = thresholds.soft_min + 200.0
-            all_metrics.append(
-                MetricData(
-                    key=metric_id,
-                    label=metric_config.get("label", metric_id),
-                    unit=metric_config.get("unit", ""),
-                    alpha=float(metric_config.get("alpha", 0.9)),
-                    values=values,
-                    today=round(today_value, 2),
-                    thresholds=thresholds,
-                    thresholds_series=series,
-                    discrete_thresholds=discrete_thresholds,
-                )
-            )
-
-    return DashboardData(timestamp=now.isoformat(), metrics=all_metrics)
-
-
 def _render_cards(
     metrics: list[MetricData],
     content_y: int,
@@ -699,8 +713,8 @@ def _render_cards(
 def generate_dashboard_svg(timeline: Timeline, settings: Settings) -> str:
     """Generate a static SVG dashboard from timeline data."""
 
-    data = get_dashboard_data(timeline, settings)
-    metrics: list[MetricData] = data.metrics
+    data: DashboardData = DashboardData(timeline, settings)
+    metrics: list[MetricData] = data.get_metrics()
 
     row_count = (len(metrics) + _COLUMNS - 1) // _COLUMNS
     total_width = _COLUMNS * _CARD_WIDTH + (_COLUMNS - 1) * _GAP + 2 * _PADDING
@@ -849,7 +863,7 @@ def _table_row(
 
 def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
     """Print dashboard metrics in 3 columns of 26 chars (80 total)."""
-    data = get_dashboard_data(timeline, settings)
+    data: DashboardData = DashboardData(timeline, settings)
     column_width = 24
     content_w = column_width - 3
 
@@ -889,7 +903,7 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
         return f"{blocks} {content}"
 
     cells: list[str] = []
-    for metric in data.metrics:
+    for metric in data.get_metrics():
         all_values = [*metric.values, metric.today]
 
         if metric.discrete_thresholds is not None:
@@ -925,16 +939,25 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
 def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
     """Generate a static HTML page with inline SVG and 14-day metrics table."""
 
-    svg = generate_dashboard_svg(timeline, settings)
-    data = get_dashboard_data(timeline, settings)
+    svg: str = generate_dashboard_svg(timeline, settings)
+    data: DashboardData = DashboardData(timeline, settings)
 
     sport_viewer: SportViewer = SportViewer(timeline)
     food_viewer: FoodViewer = FoodViewer(timeline)
 
-    rows: list[tuple[str, float | None]] = [
-        _table_row(m, sport_viewer) for m in data.metrics
-    ]
-    table_body = "".join(x for x, y in sorted(rows, key=lambda z: z[1] or 0.0))
+    hystograms: str = ""
+    for metrics in data.metrics.values():
+        rows: list[tuple[str, float | None]] = [
+            _table_row(m, sport_viewer) for m in metrics
+        ]
+        table_body = "".join(
+            x for x, y in sorted(rows, key=lambda z: z[1] or 0.0)
+        )
+        hystograms += (
+            f'<table class="hystogram">\n'
+            f"<tbody>{table_body}</tbody>\n"
+            "</table>\n"
+        )
 
     return (
         (
@@ -942,10 +965,8 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
             '<meta charset="utf-8">\n<title>Dashboard</title>\n'
             '<link rel="stylesheet" href="dashboard.css">\n</head>\n'
             "<body>\n"
+            f"{hystograms}\n"
             f"{svg}\n"
-            f'<table class="hystogram">\n'
-            f"  <tbody>{table_body}</tbody>\n"
-            "</table>\n"
         )
         + sport_viewer.get_html_exercises()
         + sport_viewer.get_html_exercises_by_subgroup()

@@ -579,7 +579,11 @@ class DumbbellLateralRaiseEvent(
 class SupermanEvent(
     ExerciseEvent,
     command="superman",
-    muscle_groups={"core/extension": 1.0},
+    muscle_groups={
+        "core/extension": 0.5,
+        "legs/glutes": 0.3,
+        "back/horizontal": 0.2,
+    },
     kcal_per_rep=0.04,
 ):
     """Event representing superman exercise."""
