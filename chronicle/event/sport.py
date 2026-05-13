@@ -748,6 +748,17 @@ class PecFlyEvent(
 
 
 @dataclass
+class DumbbellRowsEvent(
+    ExerciseEvent,
+    command="dumbbell_rows",
+    muscle_groups={"back/horizontal": 0.7, "arms/biceps": 0.3},
+    equipment={"dumbbell", "bench"},
+    kcal_per_kg_rep=0.0049,  # ROM ~0.4 m
+):
+    """Event representing dumbbell rows."""
+
+
+@dataclass
 class InclineDumbbellPressEvent(
     ExerciseEvent,
     command="incline_dumbbell_press",
