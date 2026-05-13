@@ -945,9 +945,25 @@ class PostEvent(Event):
     service: Service | None = None
     """Social media service posted to."""
 
-    arguments: ClassVar[Arguments] = Arguments(
-        ["post"], "post"
-    ).add_object_argument("service", Service, is_main=True)
+    count: int = 1
+    """Number of posts/replies."""
+
+    type: str = "post"
+    """Type of post: post/reply."""
+
+    arguments: ClassVar[Arguments] = (
+        Arguments(["post"], "post")
+        .add_object_argument("service", Service, is_main=True)
+        .add(Argument("type", patterns=[re.compile(r"(post|reply)")]))
+        .add(
+            Argument(
+                "count",
+                patterns=[re.compile(r"x(\d+)")],
+                extractors=[lambda x: int(x(1))],
+                command_printer=lambda x: f"x{x}",
+            )
+        )
+    )
 
     @override
     def register_summary(
