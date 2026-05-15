@@ -53,6 +53,29 @@ __email__ = "me@enzet.ru"
 
 logger: logging.Logger = logging.getLogger(__name__)
 
+PARAMETERS = (
+    "added_sugar",
+    "calcium",
+    "carbohydrates",
+    "dairy_saturated_fat",
+    "energy",
+    "fat",
+    "fiber",
+    "iron",
+    "liquid",
+    "magnesium",
+    "omega3",
+    "potassium",
+    "protein",
+    "saturated_fat",
+    "sodium",
+    "sugar",
+    "vitamin_b12",
+    "vitamin_c",
+    "vitamin_d",
+    "zinc",
+)
+
 
 @dataclass
 class DoEvent(Event):
@@ -170,9 +193,6 @@ class CutEvent(Event):
 class EatEvent(Event):
     """Event representing eating food."""
 
-    meal: str | None = None
-    """Description of what was eaten."""
-
     dish: Dish | None = None
     """Reference to a predefined dish object."""
 
@@ -241,15 +261,7 @@ class EatEvent(Event):
 
     arguments: ClassVar[Arguments] = (
         Arguments(["eat"], "eat")
-        .add(Argument("meal"))
-        .add(
-            Argument(
-                "dish",
-                patterns=[re.compile(r"(@\w+)")],
-                loader=lambda value, objects: objects.get_object(value),
-                command_printer=lambda x: f"@{x.id}",
-            )
-        )
+        .add_object_argument("dish", Dish)
         .add(
             Argument(
                 "multiplier",
@@ -291,52 +303,21 @@ class EatEvent(Event):
     def register_summary(
         self, summary: Summary, ratio: float = 1.0, is_main: bool = True
     ) -> None:
-        source = self.dish if self.dish is not None else self
         multiplier = self.multiplier if self.multiplier is not None else 1.0
         scale = multiplier * ratio
 
-        if source.energy is not None:
-            summary.register_energy(source.energy * scale)
-        if source.carbohydrates is not None:
-            summary.register_carbohydrates(source.carbohydrates.value * scale)
-        if source.protein is not None:
-            summary.register_protein(source.protein.value * scale)
-        if source.fat is not None:
-            summary.register_fat(source.fat.value * scale)
-        if source.saturated_fat is not None:
-            summary.register_saturated_fat(source.saturated_fat.value * scale)
-        if source.dairy_saturated_fat is not None:
-            summary.register_dairy_saturated_fat(
-                source.dairy_saturated_fat.value * scale
-            )
-        if source.fiber is not None:
-            summary.register_fiber(source.fiber.value * scale)
-        if source.sugar is not None:
-            summary.register_sugar(source.sugar.value * scale)
-        if source.added_sugar is not None:
-            summary.register_added_sugar(source.added_sugar.value * scale)
-        if source.omega3 is not None:
-            summary.register_omega3(source.omega3.value * scale)
-        if source.calcium is not None:
-            summary.register_calcium(source.calcium.value * scale)
-        if source.iron is not None:
-            summary.register_iron(source.iron.value * scale)
-        if source.vitamin_d is not None:
-            summary.register_vitamin_d(source.vitamin_d.value * scale)
-        if source.magnesium is not None:
-            summary.register_magnesium(source.magnesium.value * scale)
-        if source.zinc is not None:
-            summary.register_zinc(source.zinc.value * scale)
-        if source.potassium is not None:
-            summary.register_potassium(source.potassium.value * scale)
-        if source.sodium is not None:
-            summary.register_sodium(source.sodium.value * scale)
-        if source.vitamin_c is not None:
-            summary.register_vitamin_c(source.vitamin_c.value * scale)
-        if source.vitamin_b12 is not None:
-            summary.register_vitamin_b12(source.vitamin_b12.value * scale)
-        if source.liquid is not None:
-            summary.register_liquid(source.liquid.value * scale)
+        for key in PARAMETERS:
+            value = None
+            if self_value := getattr(self, key):
+                value = self_value
+            elif self.dish and (object_value := getattr(self.dish, key)):
+                value = object_value
+            if value is not None:
+                register = getattr(summary, "register_" + key)
+                if isinstance(value, float):
+                    register(value * scale)
+                else:
+                    register(value.value * scale)
 
 
 @dataclass
@@ -606,16 +587,13 @@ class ShaveEvent(Event):
 class DrinkEvent(Event):
     """Event representing drinking something."""
 
-    liquid: str | None = None
-    """Type of liquid consumed."""
-
     drink: Drink | None = None
     """Reference to a predefined drink object."""
 
     multiplier: float | None = None
     """Scaling factor applied to drink nutrition."""
 
-    amount: float | None = None
+    liquid: float | None = None
     """Amount of the liquid."""
 
     energy: float | None = None
@@ -677,15 +655,7 @@ class DrinkEvent(Event):
 
     arguments: ClassVar[Arguments] = (
         Arguments(["drink"], "drink")
-        .add(Argument("liquid"))
-        .add(
-            Argument(
-                "drink",
-                patterns=[re.compile(r"(@\w+)")],
-                loader=lambda value, objects: objects.get_object(value),
-                command_printer=lambda x: f"@{x.id}",
-            )
-        )
+        .add_object_argument("drink", Drink)
         .add(
             Argument(
                 "multiplier",
@@ -696,7 +666,7 @@ class DrinkEvent(Event):
         )
         .add(
             Argument(
-                "amount",
+                "liquid",
                 patterns=[re.compile(r"(\d+(?:\.\d+)?)ml")],
                 extractors=[lambda x: float(x(1))],
                 command_printer=lambda x: f"{x}ml",
@@ -734,52 +704,21 @@ class DrinkEvent(Event):
     def register_summary(
         self, summary: Summary, ratio: float = 1.0, is_main: bool = True
     ) -> None:
-        source = self.drink if self.drink is not None else self
         multiplier = self.multiplier if self.multiplier is not None else 1.0
         scale = multiplier * ratio
 
-        if source.energy is not None:
-            summary.register_energy(source.energy * scale)
-        if source.carbohydrates is not None:
-            summary.register_carbohydrates(source.carbohydrates.value * scale)
-        if source.protein is not None:
-            summary.register_protein(source.protein.value * scale)
-        if source.fat is not None:
-            summary.register_fat(source.fat.value * scale)
-        if source.saturated_fat is not None:
-            summary.register_saturated_fat(source.saturated_fat.value * scale)
-        if source.dairy_saturated_fat is not None:
-            summary.register_dairy_saturated_fat(
-                source.dairy_saturated_fat.value * scale
+        for key in PARAMETERS:
+            value = (
+                getattr(self.drink, key)
+                if (self.drink and getattr(self.drink, key))
+                else getattr(self, key)
             )
-        if source.fiber is not None:
-            summary.register_fiber(source.fiber.value * scale)
-        if source.sugar is not None:
-            summary.register_sugar(source.sugar.value * scale)
-        if source.added_sugar is not None:
-            summary.register_added_sugar(source.added_sugar.value * scale)
-        if source.omega3 is not None:
-            summary.register_omega3(source.omega3.value * scale)
-        if source.calcium is not None:
-            summary.register_calcium(source.calcium.value * scale)
-        if source.iron is not None:
-            summary.register_iron(source.iron.value * scale)
-        if source.vitamin_d is not None:
-            summary.register_vitamin_d(source.vitamin_d.value * scale)
-        if source.magnesium is not None:
-            summary.register_magnesium(source.magnesium.value * scale)
-        if source.zinc is not None:
-            summary.register_zinc(source.zinc.value * scale)
-        if source.potassium is not None:
-            summary.register_potassium(source.potassium.value * scale)
-        if source.sodium is not None:
-            summary.register_sodium(source.sodium.value * scale)
-        if source.vitamin_c is not None:
-            summary.register_vitamin_c(source.vitamin_c.value * scale)
-        if source.vitamin_b12 is not None:
-            summary.register_vitamin_b12(source.vitamin_b12.value * scale)
-        if source.amount is not None:
-            summary.register_liquid(source.amount * scale)
+            if value is not None:
+                register = getattr(summary, "register_" + key)
+                if isinstance(value, float):
+                    register(value * scale)
+                else:
+                    register(value.value * scale)
 
 
 @dataclass

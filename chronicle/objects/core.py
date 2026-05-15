@@ -98,9 +98,9 @@ class Object:
         return camel_to_snake(self.__class__.__name__)
 
     @classmethod
-    def from_value(cls, _value: str) -> Self:
+    def from_value(cls, value: str) -> Self:  # noqa: ARG003
         """Create an object from a string value."""
-        return cls(None)
+        return cls("")
 
     arguments: ClassVar[Arguments] = Arguments(
         ["object"], "object"
@@ -1055,7 +1055,7 @@ class Drink(Object):
     title: str | None = None
     """Name of the drink."""
 
-    amount: float | None = None
+    liquid: float | None = None
     """Volume in millilitres."""
 
     energy: float | None = None
@@ -1080,14 +1080,14 @@ class Drink(Object):
 
     @classmethod
     def from_value(cls, value: str) -> Self:
-        return cls(None, title=value)
+        return cls(value, title=value)
 
     arguments: ClassVar[Arguments] = (
         Arguments(["drink"], "drink")
         .add(Argument("title"))
         .add(
             Argument(
-                "amount",
+                "liquid",
                 patterns=[re.compile(r"(\d+(?:\.\d+)?)ml")],
                 extractors=[lambda x: float(x(1))],
                 command_printer=lambda x: f"{x}ml",
@@ -1161,7 +1161,7 @@ class Dish(Object):
 
     @classmethod
     def from_value(cls, value: str) -> Self:
-        return cls(None, title=value)
+        return cls("CHRONICLE_DEFAULT_" + value, title=value)
 
     arguments: ClassVar[Arguments] = (
         Arguments(["dish"], "dish")
