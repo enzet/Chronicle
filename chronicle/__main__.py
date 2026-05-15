@@ -9,7 +9,10 @@ from typing import TYPE_CHECKING, TextIO
 from rich.console import Console
 
 from chronicle.approximation import Approximation
-from chronicle.errors import ChronicleUnknownTypeError
+from chronicle.errors import (
+    ChronicleObjectNotFoundError,
+    ChronicleUnknownTypeError,
+)
 from chronicle.harvest.apple_health import AppleHealthImportManager
 from chronicle.harvest.arc import ArcImportManager
 from chronicle.harvest.duolingo import DuolingoImportManager
@@ -243,6 +246,12 @@ def main() -> None:
                             parser.parse_command(line[:-1].strip(), line_number)
                         except ChronicleUnknownTypeError as error:
                             unknown_types.append(error)
+                        except ChronicleObjectNotFoundError as error:
+                            logger.warning(
+                                "Skipping line %d: %s",
+                                line_number + 1,
+                                error.object_id,
+                            )
                 if unknown_types:
                     logger.warning(
                         "%d unknown types in file `%s`: %s.",
