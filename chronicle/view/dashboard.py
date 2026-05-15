@@ -1,7 +1,7 @@
 """Static SVG dashboard generation."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal, cast
@@ -110,11 +110,23 @@ class MetricData:
 
 
 @dataclass
+class MetricsSection:
+    """Dashboard section with metrics."""
+
+    label: str
+    display_settings: dict[str, str]
+    metrics: list[MetricData] = field(default_factory=list)
+
+    def add(self, data: MetricData) -> None:
+        self.metrics.append(data)
+
+
+@dataclass
 class DashboardData:
     """Aggregated data returned by get_dashboard_data."""
 
     timestamp: str
-    metrics: dict[str, list[MetricData]]
+    metrics: dict[str, MetricsSection]
 
     def __init__(self, timeline: Timeline, settings: Settings) -> None:
         """Extract dashboard data from the timeline."""
@@ -181,10 +193,13 @@ class DashboardData:
                 today_index = i
                 break
 
-        self.metrics: dict[str, list[MetricData]] = {}
+        self.metrics = {}
 
         for section_config in sections_config:
-            self.metrics[section_config["label"]] = []
+            section_label: str = section_config["label"]
+            section: MetricsSection = MetricsSection(
+                section_label, section_config.get("display", {})
+            )
             for metric_config in section_config.get("metrics", []):
                 metric_id = metric_config["id"]
                 all_vals = raw_values.get(metric_id, [])
@@ -284,7 +299,7 @@ class DashboardData:
                     thresholds.soft_min = today_bmr + today_expenditure
                     if thresholds.goal is not None:
                         thresholds.goal = thresholds.soft_min + 200.0
-                self.metrics[section_config["label"]].append(
+                section.add(
                     MetricData(
                         key=metric_id,
                         label=metric_config.get("label", metric_id),
@@ -297,6 +312,7 @@ class DashboardData:
                         discrete_thresholds=discrete_thresholds,
                     )
                 )
+            self.metrics[section_label] = section
 
         self.timestamp = now.isoformat()
 
@@ -768,7 +784,7 @@ def _table_row(
                 last_r = r
                 style = _cell_style(r)
                 attr = f' style="{style}"' if style else ""
-                if index >= len(ts_list) - 2 and r:
+                if index >= len(ts_list) - 1 and r:
                     cells.append(f'<td{attr} class="cell">{float(r):.2f}</td>')
                 else:
                     cells.append(f'<td{attr} class="cell"></td>')
@@ -866,33 +882,37 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
 
     card_parts: list[str] = []
     i = 0
-    for section_label, metrics in data.metrics.items():
+    for section_label, section in data.metrics.items():
         card_parts.append('<div class="section">')
         card_parts.append(f'<h3 class="section-label">{section_label}</h3>')
-        card_parts.append(
-            f'<div style="display:flex;flex-wrap:wrap;gap:{_GAP}px;">'
-        )
-        for metric in metrics:
+        if section.display_settings.get("show_graphs", True):
             card_parts.append(
-                f"<div>"
-                f'<div class="card-label">{metric.label}</div>'
-                f"{metric.get_card(i)}"
-                f"</div>"
+                f'<div style="display:flex;flex-wrap:wrap;gap:{_GAP}px;">'
             )
-            i += 1
+            for metric in section.metrics:
+                card_parts.append(
+                    f"<div>"
+                    f'<div class="card-label">{metric.label}</div>'
+                    f"{metric.get_card(i)}"
+                    f"</div>"
+                )
+                i += 1
+            card_parts.append("</div>")
+
+        if section.display_settings.get("show_hystogram", True):
+            rows: list[tuple[str, float | None]] = [
+                _table_row(m, sport_viewer) for m in section.metrics
+            ]
+            table_body = "".join(
+                x for x, y in sorted(rows, key=lambda z: z[1] or 0.0)
+            )
+            card_parts.append(
+                f'<table class="hystogram">\n'
+                f"<tbody>{table_body}</tbody>\n"
+                "</table>\n"
+            )
         card_parts.append("</div>")
-        card_parts.append("</div>")
-        rows: list[tuple[str, float | None]] = [
-            _table_row(m, sport_viewer) for m in metrics
-        ]
-        table_body = "".join(
-            x for x, y in sorted(rows, key=lambda z: z[1] or 0.0)
-        )
-        card_parts.append(
-            f'<table class="hystogram">\n'
-            f"<tbody>{table_body}</tbody>\n"
-            "</table>\n"
-        )
+
     svg_cards = "\n".join(card_parts)
 
     return (
