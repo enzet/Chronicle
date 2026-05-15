@@ -93,15 +93,20 @@ class FoodViewer:
         kcal_per_g_min = min(kcal_per_g_values) if kcal_per_g_values else 0.0
         kcal_per_g_max = max(kcal_per_g_values) if kcal_per_g_values else 0.0
 
+        th_style = 'style="cursor:pointer"'
         header_cells = "".join(
-            f"<th>{label}<br><small>{unit}/g</small></th>"
-            for _, label, unit in nutrients
+            f'<th data-col="{i + 3}" {th_style}>'
+            f"{label}<br><small>{unit}/g</small></th>"
+            for i, (_, label, unit) in enumerate(nutrients)
         )
         kcal_headers = (
-            "<th>kcal<br><small>kcal</small></th>"
-            "<th>kcal<br><small>kcal/g</small></th>"
+            f'<th data-col="1" {th_style}>kcal<br><small>kcal</small></th>'
+            f'<th data-col="2" {th_style}>kcal<br><small>kcal/g</small></th>'
         )
-        header = f"<tr><th>Food</th>{kcal_headers}{header_cells}</tr>"
+        header = (
+            f'<tr><th data-col="0" style="cursor:pointer">Food</th>'
+            f"{kcal_headers}{header_cells}</tr>"
+        )
 
         rows = []
         for name, _kind, kcal_abs, kcal_per_g, values in row_data:
@@ -109,25 +114,65 @@ class FoodViewer:
             if kcal_abs is not None:
                 color = _cell_color(kcal_abs, kcal_abs_min, kcal_abs_max)
                 cells.append(
-                    f'<td style="background:{color}">{_fmt(kcal_abs)}</td>'
+                    f'<td data-value="{kcal_abs}" style="background:{color}">'
+                    f"{_fmt(kcal_abs)}</td>"
                 )
             else:
-                cells.append("<td></td>")
+                cells.append('<td data-value=""></td>')
             if kcal_per_g is not None:
                 color = _cell_color(kcal_per_g, kcal_per_g_min, kcal_per_g_max)
                 cells.append(
-                    f'<td style="background:{color}">{_fmt(kcal_per_g)}</td>'
+                    f'<td data-value="{kcal_per_g}" style="background:{color}">'
+                    f"{_fmt(kcal_per_g)}</td>"
                 )
             else:
-                cells.append("<td></td>")
+                cells.append('<td data-value=""></td>')
             for i, v in enumerate(values):
                 if v is not None:
                     color = _cell_color(v, col_min[i], col_max[i])
                     cells.append(
-                        f'<td style="background:{color}">{_fmt(v)}</td>'
+                        f'<td data-value="{v}" style="background:{color}">'
+                        f"{_fmt(v)}</td>"
                     )
                 else:
-                    cells.append("<td></td>")
-            rows.append(f"<tr><td>{name}</td>{''.join(cells)}</tr>")
+                    cells.append('<td data-value=""></td>')
+            rows.append(
+                f'<tr><td data-value="{name}">{name}</td>{"".join(cells)}</tr>'
+            )
 
-        return f"<table>{header}{''.join(rows)}</table>"
+        script = """<script>
+(function() {
+  var table = document.currentScript.previousElementSibling;
+  var sortCol = -1, sortAsc = true;
+  table.querySelectorAll('th[data-col]').forEach(function(th) {
+    th.addEventListener('click', function() {
+      var col = parseInt(th.dataset.col);
+      sortAsc = sortCol === col ? !sortAsc : true;
+      sortCol = col;
+      table.querySelectorAll('.sort-arrow')
+        .forEach(function(el) { el.remove(); });
+      var arrow = document.createElement('span');
+      arrow.className = 'sort-arrow';
+      arrow.textContent = sortAsc ? ' ▲' : ' ▼';
+      th.appendChild(arrow);
+      var rows = Array.from(table.querySelectorAll('tr')).slice(1);
+      rows.sort(function(a, b) {
+        var va = a.querySelectorAll('td')[col].dataset.value;
+        var vb = b.querySelectorAll('td')[col].dataset.value;
+        if (col === 0) {
+          return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        }
+        var na = va === '' ? NaN : parseFloat(va);
+        var nb = vb === '' ? NaN : parseFloat(vb);
+        if (isNaN(na) && isNaN(nb)) return 0;
+        if (isNaN(na)) return 1;
+        if (isNaN(nb)) return -1;
+        return sortAsc ? na - nb : nb - na;
+      });
+      rows.forEach(function(r) { table.appendChild(r); });
+    });
+  });
+})();
+</script>"""
+
+        return f"<table>{header}{''.join(rows)}</table>{script}"
