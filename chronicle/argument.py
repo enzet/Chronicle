@@ -286,7 +286,7 @@ class Arguments:
             if value.startswith("@"):
                 return objects.get_object(value)
             new_object = class_.from_value(value)
-            objects.set_object(value, new_object)
+            objects.set_object("CHRONICLE_DEFAULT_" + value, new_object)
             return new_object
 
         def to_command(value: Any) -> str:
