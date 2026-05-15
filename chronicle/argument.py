@@ -37,6 +37,18 @@ def default_pretty_printer(value: Any) -> str:
     return value.to_string()
 
 
+def default_command_printer(value: Any) -> str:
+    """Return the value based on its type."""
+
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (float, int, list)):
+        return str(value)
+    if isinstance(value, set):
+        return "(" + ", ".join(value) + ")"
+    return value.to_command()
+
+
 def default_html_printer(_objects: Any, value: Any) -> str:
     """Return the value based on its type."""
 
@@ -81,7 +93,7 @@ class Argument:
     pretty_printer: Callable = default_pretty_printer
     """Pretty printer."""
 
-    command_printer: Callable | None = lambda x: x.to_command()
+    command_printer: Callable | None = default_command_printer
     """Command printer."""
 
     html_printer: Callable = default_html_printer
