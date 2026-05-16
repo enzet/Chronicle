@@ -12,7 +12,6 @@ from chronicle.timeline import Timeline
 from chronicle.value import Language
 from chronicle.view.food import FoodViewer
 from chronicle.view.graph import (
-    _BORDER,
     _CARD_WIDTH,
     _CLI_COLS,
     _GAP,
@@ -65,6 +64,7 @@ class MetricData:
     thresholds: Thresholds
     thresholds_series: list[Thresholds] | None = None
     discrete_thresholds: DiscreteThresholds | None = None
+    display_settings: dict[str, str] = field(default_factory=dict)
 
     def get_card(self, index: int) -> str:
         """Return an SVG element containing the sparkline graph."""
@@ -297,6 +297,7 @@ class DashboardData:
                         thresholds=thresholds,
                         thresholds_series=series,
                         discrete_thresholds=discrete_thresholds,
+                        display_settings=metric_config.get("display", {}),
                     )
                 )
             self.metrics[section_label] = section
@@ -451,7 +452,9 @@ def _table_row(
         for i in range(_TABLE_DAYS):
             idx = n - _TABLE_DAYS + i
             if idx < 0:
-                cells.append(f'<td class="cell" style="color:{_BORDER}"></td>')
+                cells.append(
+                    f'<td class="cell" style="background:{_RED}88"></td>'
+                )
                 continue
             v = all_vals[idx]
             if v > 0:
@@ -483,7 +486,9 @@ def _table_row(
 
         for index, (value, ts) in enumerate(zip(last_14, ts_list, strict=True)):
             if value == 0.0:
-                cells.append(f'<td class="cell" style="color:{_BORDER}"></td>')
+                cells.append(
+                    f'<td class="cell" style="background:{_RED}88"></td>'
+                )
             else:
                 r: float | None = compute_r(value, ts)
                 last_r = r
@@ -598,8 +603,12 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
                 card_parts.append(
                     f"<div>"
                     f'<div class="card-label">{metric.label}</div>'
-                    f"{metric.get_card(i)}"
-                    f"</div>"
+                    + (
+                        f'<div class="card-label">{metric.today:.2f}</div>'
+                        if metric.display_settings.get("show_last_value", True)
+                        else ""
+                    )
+                    + f"{metric.get_card(i)}</div>"
                 )
                 i += 1
             card_parts.append("</div>")
