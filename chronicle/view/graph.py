@@ -20,7 +20,7 @@ _TEXT = "#1A1A1A"
 _MUTED = "#999999"
 _GREEN = "#00C000"
 _ORANGE = "#FF8800"
-_RED = "#FF0000"
+_RED = "#FF3333"
 _NEUTRAL = "#AAAAAA"
 
 # ANSI terminal colours
@@ -302,18 +302,24 @@ def compute_r(value: float, thresholds: Thresholds) -> float | None:
     return 3
 
 
+GRADIENTS = [
+    ((0xFF, 0x88, 0x33), (0xFF, 0x33, 0x33)),  # ("#FF8833", "#FF3333"),
+    ((0xEE, 0xFF, 0x00), (0xFF, 0xCC, 0x00)),  # ("#EEFF00", "#FFCC00"),
+    ((0x00, 0xDD, 0x00), (0x99, 0xDD, 0x00)),  # ("#00DD00", "#99DD00"),
+]
+
+
 def r_to_hex_color(r: float) -> str:
     """Convert r value to color."""
     r = max(0.0, min(3.0, r))
-    lo = int(r)
-    hi = min(lo + 1, len(_R_COLOR_STOPS) - 1)
-    frac = r - lo
-    r1, g1, b1 = _R_COLOR_STOPS[lo]
-    r2, g2, b2 = _R_COLOR_STOPS[hi]
-    red = int(r1 + frac * (r2 - r1))
-    grn = int(g1 + frac * (g2 - g1))
-    blu = int(b1 + frac * (b2 - b1))
-    return f"#{red:02x}{grn:02x}{blu:02x}"
+    low = min(2, int(r))
+    fraction = r - low
+    r2, g2, b2 = GRADIENTS[low][0]
+    r1, g1, b1 = GRADIENTS[low][1]
+    red = int(r1 + fraction * (r2 - r1))
+    green = int(g1 + fraction * (g2 - g1))
+    blue = int(b1 + fraction * (b2 - b1))
+    return f"#{red:02x}{green:02x}{blue:02x}"
 
 
 def cell_style(r: float | None) -> str:
