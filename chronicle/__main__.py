@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, TextIO
 
 from rich.console import Console
 
-from chronicle.approximation import Approximation
 from chronicle.errors import (
     ChronicleObjectNotFoundError,
     ChronicleUnknownTypeError,
@@ -197,6 +196,7 @@ def main() -> None:
     view_podcasts_parser.add_argument("--title", default=None, type=str)
 
     view_sub_parsers.add_parser("sport")
+    view_sub_parsers.add_parser("weight")
 
     arguments: argparse.Namespace = argument_parser.parse_args(sys.argv[1:])
 
@@ -270,9 +270,6 @@ def main() -> None:
                 logger.critical("Unknown format of file `%s`.", file_name)
                 sys.exit(1)
 
-    approximation: Approximation = Approximation()
-    approximation.approximate_reading_speed(timeline.get_events())
-
     for manager in import_managers:
         manager.process_arguments(arguments, timeline)
 
@@ -313,6 +310,11 @@ def main() -> None:
                 from chronicle.view.sport import SportViewer
 
                 SportViewer(timeline).plot_sport()
+
+            elif arguments.sub_command == "weight":
+                from chronicle.view.weight import WeightViewer
+
+                WeightViewer(timeline).plot()
 
         elif command == "timeline":
             timeline.print()
