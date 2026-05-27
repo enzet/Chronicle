@@ -1,6 +1,7 @@
 """Harvest data from git repositories."""
 
 import argparse
+import json
 import subprocess
 from collections import defaultdict
 from dataclasses import dataclass
@@ -56,6 +57,28 @@ class GitImporter(Importer):
     @override
     def import_data(self, timeline: Timeline) -> None:
         """Import git commits as CommitEvents, grouped one per day."""
+        git_dir: Path = self.directory / ".git"
+        head_log: Path = git_dir / "logs" / "HEAD"
+        cache_path: Path = git_dir / "chronicle_cache.json"
+        mtime: float = head_log.stat().st_mtime if head_log.exists() else 0.0
+
+        if cache_path.exists():
+            cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            if (
+                cached.get("mtime") == mtime
+                and cached.get("author") == self.author
+            ):
+                for d in cached["events"]:
+                    timeline.events.append(
+                        CommitEvent(
+                            Time.from_string(d["time"]),
+                            source=d["source"],
+                            project=d["project"],
+                            count=d["count"],
+                        )
+                    )
+                return
+
         command: list[str] = [
             "git",
             "-C",
@@ -78,6 +101,8 @@ class GitImporter(Importer):
                 counts[date_str] += 1
 
         project_name: str = self.directory.resolve().name
+        source: str = f"git:{self.directory}"
+        event_dicts: list[dict] = []
 
         for date_str, count in sorted(counts.items()):
             date: datetime = datetime.strptime(date_str, "%Y-%m-%d")
@@ -85,10 +110,30 @@ class GitImporter(Importer):
                 year=date.year, month=date.month, day=date.day
             )
             time: Time = Time.from_moment(moment)
-            event: CommitEvent = CommitEvent(
-                time,
-                source=f"git:{self.directory}",
-                project=project_name,
-                count=count,
+            event_dicts.append(
+                {
+                    "time": time.to_pseudo_edtf(),
+                    "source": source,
+                    "project": project_name,
+                    "count": count,
+                }
             )
-            timeline.events.append(event)
+            timeline.events.append(
+                CommitEvent(
+                    time,
+                    source=source,
+                    project=project_name,
+                    count=count,
+                )
+            )
+
+        cache_path.write_text(
+            json.dumps(
+                {
+                    "mtime": mtime,
+                    "author": self.author,
+                    "events": event_dicts,
+                }
+            ),
+            encoding="utf-8",
+        )
