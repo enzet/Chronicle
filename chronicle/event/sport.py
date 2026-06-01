@@ -805,3 +805,18 @@ class InclineDumbbellPressEvent(
     kcal_per_kg_rep=0.0055,  # ROM ~0.45 m
 ):
     """Event representing incline dumbbell press exercise."""
+
+
+@dataclass
+class FacePullsEvent(
+    ExerciseEvent,
+    command="face_pulls",
+    muscle_groups={
+        "shoulders/rear": 0.5,
+        "back/horizontal": 0.3,
+        "shoulders/side": 0.2,
+    },
+    equipment={"cable_machine"},
+    kcal_per_kg_rep=0.049,  # ROM ~0.4 m
+):
+    """Event representing face pulls exercise."""
