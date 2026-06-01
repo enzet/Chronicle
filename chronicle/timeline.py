@@ -328,7 +328,6 @@ class Timeline:
                 event.register_summary(summary, ratio, is_main=False)
                 events.append(event)
 
-        print("Events by done.")
         return [
             (point[0], result_dict[point[0]][0], result_dict[point[0]][1])
             for point in points
@@ -338,7 +337,6 @@ class Timeline:
         self, filter_: Callable | None = None
     ) -> list[tuple[datetime, list[Event], Summary]]:
         """Get events by day."""
-        print("Getting events by day...")
 
         def get_first(point: datetime) -> datetime:
             return datetime(
@@ -354,7 +352,6 @@ class Timeline:
         self, filter_: Callable[[Event], bool] | None = None
     ) -> list[tuple[datetime, list[Event], Summary]]:
         """Get events by week."""
-        print("Getting events by week...")
 
         def get_first(point: datetime) -> datetime:
             day_of_week = point.weekday()
@@ -372,7 +369,6 @@ class Timeline:
         self, filter_: Callable[[Event], bool] | None = None
     ) -> list[tuple[datetime, list[Event], Summary]]:
         """Get events by month."""
-        print("Getting events by month...")
 
         def get_first(point: datetime) -> datetime:
             return datetime(point.year, point.month, 1, tzinfo=local_timezone)
@@ -410,7 +406,6 @@ class Timeline:
         self, filter_: Callable[[Event], bool] | None = None
     ) -> list[tuple[datetime, list[Event], Summary]]:
         """Get events by year."""
-        print("Getting events by year...")
 
         def get_first(point: datetime) -> datetime:
             return datetime(point.year, 1, 1, tzinfo=local_timezone)
