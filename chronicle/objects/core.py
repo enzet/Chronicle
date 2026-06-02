@@ -247,6 +247,9 @@ class Place(Object):
     wikidata_id: int | None = None
     """Wikidata entity identifier."""
 
+    equipment: frozenset[str] = frozenset()
+    """Exercise equipment available at this place."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["place"], "place")
         .add(Argument("name"))
@@ -262,6 +265,13 @@ class Place(Object):
             )
         )
         .add_class_argument("wikidata_id", WikidataId)
+        .add(
+            Argument(
+                "equipment",
+                prefix="equipment:",
+                loader=lambda value, _: frozenset(value.split(",")),
+            )
+        )
     )
 
 
@@ -377,6 +387,13 @@ class Club(Place):
     """A club."""
 
     arguments: ClassVar[Arguments] = Place.arguments.replace(["club"], "club")
+
+
+@dataclass
+class Gym(Place):
+    """A gym."""
+
+    arguments: ClassVar[Arguments] = Place.arguments.replace(["gym"], "gym")
 
 
 @dataclass

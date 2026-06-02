@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-# Layout constants
+# Layout constants.
 _COLUMNS = 8
 _CARD_WIDTH = 100
 _CARD_HEIGHT = 140
@@ -13,7 +13,7 @@ _SPARKLINE_WIDTH = _CARD_WIDTH - 16
 _SPARKLINE_HEIGHT = 88
 _GRAPH_CARD_HEIGHT = _SPARKLINE_HEIGHT + 2
 
-# SVG colours
+# SVG colours.
 _BACKGROUND = "#F5F5F5"
 _SURFACE = "#FFFFFF"
 _TEXT = "#1A1A1A"
@@ -23,7 +23,7 @@ _ORANGE = "#FF8800"
 _RED = "#FF3333"
 _NEUTRAL = "#AAAAAA"
 
-# ANSI terminal colours
+# ANSI terminal colours.
 _ANSI_GREEN = "\033[32m"
 _ANSI_ORANGE = "\033[33m"
 _ANSI_RED = "\033[31m"
