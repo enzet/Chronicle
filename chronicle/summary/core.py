@@ -174,6 +174,11 @@ class Summary:
     )
     """Post counts by service id."""
 
+    replies: defaultdict[str, int] = field(
+        default_factory=lambda: defaultdict(int)
+    )
+    """Post replies counts by service id."""
+
     cleaned: set[str] = field(default_factory=set)
     """Object ids that were cleaned/washed this day."""
 

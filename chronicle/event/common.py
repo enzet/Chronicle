@@ -923,7 +923,10 @@ class PostEvent(Event):
     ) -> None:
         if is_main:
             service_id = self.service.id if self.service else "unknown"
-            summary.posts[service_id] += 1
+            if self.type == "post":
+                summary.posts[service_id] += self.count
+            elif self.type == "reply":
+                summary.replies[service_id] += self.count
 
 
 @dataclass
