@@ -29,9 +29,7 @@ class WeightViewer:
         result: list[tuple[datetime, float]] = []
         half = timedelta(days=window_days / 2)
         for moment, _ in points:
-            nearby = [
-                v for t, v in points if abs(t - moment) <= half
-            ]
+            nearby = [v for t, v in points if abs(t - moment) <= half]
             result.append((moment, sum(nearby) / len(nearby)))
         return result
 
@@ -56,8 +54,17 @@ class WeightViewer:
             plt.rcParams[f"{axis}tick.major.size"] = 0
 
         fig, ax = plt.subplots()
-        ax.scatter(times, values, s=10, color="#AAAAAA", zorder=2, label="measurement")
-        ax.plot(avg_times, avg_values, color="#0080FF", linewidth=1.5, zorder=3, label=f"{window_days}-day avg")
+        ax.scatter(
+            times, values, s=10, color="#AAAAAA", zorder=2, label="measurement"
+        )
+        ax.plot(
+            avg_times,
+            avg_values,
+            color="#0080FF",
+            linewidth=1.5,
+            zorder=3,
+            label=f"{window_days}-day avg",
+        )
         ax.set_ylabel("kg")
         ax.legend(loc="upper left")
 
