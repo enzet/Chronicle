@@ -14,7 +14,7 @@ from chronicle.errors import (
     ChronicleArgumentError,
     ChronicleObjectNotFoundError,
 )
-from chronicle.objects.core import Objects
+from chronicle.objects.core import Objects, camel_to_snake
 from chronicle.summary.core import Summary
 from chronicle.time import Time, Timedelta
 from chronicle.value import Interval, Tags
@@ -170,6 +170,12 @@ class Event:
     def to_command(self) -> str:
         """Get command representation of an event."""
         return self.arguments.to_command(self)
+
+    @classmethod
+    def get_name(cls) -> str:
+        """Get human-readable event name."""
+        name: str = camel_to_snake(cls.__name__).replace("_", " ")
+        return name.removesuffix(" event")
 
     def get_color(self) -> str:
         """Get color of an event."""
