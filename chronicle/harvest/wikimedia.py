@@ -8,8 +8,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import override
 
-import requests
-
 from chronicle.event.contibution import WikiContributionEvent
 from chronicle.harvest.core import Importer, ImportManager
 from chronicle.time import Moment, Time
@@ -106,6 +104,8 @@ class WikimediaImporter(Importer):
     @override
     def import_data(self, timeline: Timeline) -> None:
         """Import data from Wikimedia."""
+        import requests
+
         cache: list[dict] = self._load_cache()
 
         if self.cache_only:

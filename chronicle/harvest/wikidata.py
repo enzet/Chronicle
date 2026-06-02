@@ -4,8 +4,6 @@ import logging
 import sys
 from typing import Any, Self
 
-import requests
-
 ITEM_CITY = 515
 ITEM_MOVIE = 11424
 ITEM_CITY_OR_TOWN = 7930989
@@ -87,6 +85,8 @@ class Wikidata:
         :param types: list of types to search for
         :return: Wikidata item data
         """
+        import requests
+
         search_parameters: dict[str, str] = {
             "action": "wbsearchentities",
             "format": "json",
