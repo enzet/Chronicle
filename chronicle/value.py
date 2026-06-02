@@ -396,6 +396,21 @@ class Distance(Value):
 
 
 @dataclass
+class Float(Value):
+    """Float value."""
+
+    value: float
+    """Value."""
+
+    patterns: ClassVar[list[re.Pattern]] = [
+        re.compile(r"(?P<v>\d+(\.\d+)?)"),
+    ]
+    extractors: ClassVar[list[Callable]] = [
+        lambda groups: float(groups("v")),
+    ]
+
+
+@dataclass
 class Speed(Value):
     """Speed in kilometers per hour."""
 

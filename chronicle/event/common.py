@@ -27,6 +27,7 @@ from chronicle.value import (
     Distance,
     Fat,
     Fiber,
+    Float,
     Iron,
     Language,
     Liquid,
@@ -98,11 +99,23 @@ class MedicationEvent(Event):
     medication: str | None = None
     """Name of the medication taken."""
 
+    value: float | None = None
+    """Amount of the medication taken."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["medication"], "medication")
         .add(Argument("medication"))
+        .add_class_argument("value", Float)
         .add_class_argument("tags", Tags)
     )
+
+    @override
+    def register_summary(
+        self, summary: Summary, ratio: float = 1.0, is_main: bool = True
+    ) -> None:
+        """Register microelements."""
+        if is_main and self.value is not None and self.medication == "d3":
+            summary.register_vitamin_d(self.value * ratio)
 
 
 @dataclass
