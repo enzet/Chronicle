@@ -58,6 +58,8 @@ WRITING_SYSTEM_NAMES = {
 MAX_PERCENT: float = 100.0
 SECONDS_IN_DAY: float = 24.0 * 3600.0
 
+SUBJECT_PATTERN = re.compile(r"\/(?P<subjects>[a-z0-9_/]+)")
+
 
 @dataclass
 class Value:
@@ -202,9 +204,7 @@ class Subject(Value):
     `["fiction", "mystery"]` for a mystery novels.
     """
 
-    patterns: ClassVar[list[re.Pattern]] = [
-        re.compile(r"\/(?P<subjects>[a-z0-9_/]+)")
-    ]
+    patterns: ClassVar[list[re.Pattern]] = [SUBJECT_PATTERN]
     extractors: ClassVar[list[Callable]] = [
         lambda groups: Subject(groups("subjects").split("/"))
     ]
@@ -230,7 +230,11 @@ class Subject(Value):
 
     def to_string(self) -> str:
         """Get string representation of the subject."""
-        return "/".join(self.subject)
+        return "/" + "/".join(self.subject)
+
+    @classmethod
+    def from_string(cls, string: str) -> Self:
+        return cls(string.removeprefix("/").split("/"))
 
 
 @dataclass

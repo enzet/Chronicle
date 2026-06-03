@@ -74,8 +74,8 @@ def test_subject_get_language_returns_none_no_code() -> None:
 
 def test_subject_to_string() -> None:
     """`to_string` joins segments with "/"."""
-    assert Subject(["language", "en"]).to_string() == "language/en"
-    assert Subject(["fiction"]).to_string() == "fiction"
+    assert Subject(["language", "en"]).to_string() == "/language/en"
+    assert Subject(["fiction"]).to_string() == "/fiction"
 
 
 def test_subject_hash_deduplication() -> None:
