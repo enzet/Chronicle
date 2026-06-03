@@ -7,7 +7,6 @@ from pathlib import Path
 from re import Pattern
 from re import compile as re_compile
 
-import matplotlib.pyplot as plt
 from rich import box
 from rich.table import Table
 
@@ -544,6 +543,8 @@ class Timeline:
                 print(event.to_string(self.objects))
 
     def graph(self, filter_: Callable | None = None) -> None:
+        import matplotlib.pyplot as plt
+
         filter_ = self.get_filter(
             datetime.now(local_timezone) - timedelta(days=30), None
         )
