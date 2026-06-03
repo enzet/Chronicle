@@ -8,8 +8,6 @@ from pathlib import Path
 from textwrap import dedent
 from typing import Any, Self
 
-import urllib3
-
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
 
@@ -148,6 +146,8 @@ def request_sparql(query: str) -> bytes:
 
     :param query: SPARQL query
     """
+    import urllib3
+
     data: bytes = (
         urllib3.PoolManager()
         .request(
@@ -165,6 +165,8 @@ def get_wikidata_item(wikidata_id: str) -> bytes:
 
     :param wikidata_id: ID of the Wikidata item with "Q" prefix
     """
+    import urllib3
+
     data: bytes = (
         urllib3.PoolManager()
         .request(
