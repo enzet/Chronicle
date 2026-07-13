@@ -50,79 +50,92 @@ class Moment:
     minute: int | None = None
     second: float | None = None
 
+    def __post_init__(self) -> None:
+        self._lower = self._compute_lower()
+
     @classmethod
     def from_pseudo_edtf(cls, code: str) -> Self:
         """Create moment from pseudo EDTF code."""
 
-        moment: Self = cls()
-
-        date: str
-        time: str
+        month: int | None = None
+        day: int | None = None
+        hour: int | None = None
+        minute: int | None = None
+        second: float | None = None
 
         if "T" in code:
             date, time = code.split("T")
             time_parts: list[str] = time.split(":")
 
-            moment.hour = int(time_parts[0])
+            hour = int(time_parts[0])
             if len(time_parts) > 1:
-                moment.minute = int(time_parts[1])
+                minute = int(time_parts[1])
             if len(time_parts) > 2:  # noqa: PLR2004
-                moment.second = float(time_parts[2])
+                second = float(time_parts[2])
         else:
             date = code
 
         date_parts: list[str] = date.split("-")
 
-        moment.year = int(date_parts[0])
+        year = int(date_parts[0])
         if len(date_parts) > 1:
-            moment.month = int(date_parts[1])
+            month = int(date_parts[1])
         if len(date_parts) > 2:  # noqa: PLR2004
-            moment.day = int(date_parts[2])
+            day = int(date_parts[2])
 
-        return moment
+        return cls(year, month, day, hour, minute, second)
 
     @classmethod
     def from_string(cls, code: str, context: Context | None = None) -> Self:
         """Create moment from string representation."""
 
-        moment: Self = cls()
+        month: int | None = None
+        day: int | None = None
+        hour: int | None = None
+        minute: int | None = None
+        second: float | None = None
+
         date_parts: list[str]
 
         if "T" in code:
             date, time = code.split("T")
             date_parts = date.split("-")
 
-            moment.year = int(date_parts[0])
+            year = int(date_parts[0])
             if len(date_parts) > 1:
-                moment.month = int(date_parts[1])
+                month = int(date_parts[1])
             if len(date_parts) > 2:  # noqa: PLR2004
-                moment.day = int(date_parts[2])
+                day = int(date_parts[2])
         elif ":" in code and context and context.current_date:
             time = code
-            moment.year = context.current_date.year
-            moment.month = context.current_date.month
-            moment.day = context.current_date.day
+            year = context.current_date.year
+            month = context.current_date.month
+            day = context.current_date.day
         else:
             time = None
             date_parts = code.split("-")
-            moment.year = int(date_parts[0])
+            year = int(date_parts[0])
             if len(date_parts) > 1:
-                moment.month = int(date_parts[1])
+                month = int(date_parts[1])
             if len(date_parts) > 2:  # noqa: PLR2004
-                moment.day = int(date_parts[2])
+                day = int(date_parts[2])
 
         if time:
             time_parts: list[str] = time.split(":")
 
-            moment.hour = int(time_parts[0])
+            hour = int(time_parts[0])
             if len(time_parts) > 1:
-                moment.minute = int(time_parts[1])
+                minute = int(time_parts[1])
             if len(time_parts) > 2:  # noqa: PLR2004
-                moment.second = float(time_parts[2])
+                second = float(time_parts[2])
 
-        return moment
+        return cls(year, month, day, hour, minute, second)
 
     def get_lower(self) -> datetime | None:
+        """Compute lower bound of the moment."""
+        return self._lower
+
+    def _compute_lower(self) -> datetime | None:
         """Compute lower bound of the moment."""
 
         if self.year is None:
@@ -199,7 +212,7 @@ class Moment:
             + (f"-{self.day:02d}" if self.day else "")
             + (f"T{self.hour:02d}" if self.hour is not None else "")
             + (f":{self.minute:02d}" if self.minute is not None else "")
-            + (f":{self.second}" if self.second is not None else "")
+            + (f":{self.second:02d}" if self.second is not None else "")
         )
 
     def to_pseudo_edtf_time(self) -> str:
@@ -214,7 +227,7 @@ class Moment:
         return (
             (f"{self.hour:02d}" if self.hour is not None else "")
             + (f":{self.minute:02d}" if self.minute is not None else "")
-            + (f":{self.second}" if self.second is not None else "")
+            + (f":{self.second:02d}" if self.second is not None else "")
         )
 
     def to_string(self) -> str:
@@ -226,7 +239,7 @@ class Moment:
             + (f".{self.day:02d}" if self.day else "")
             + (f" {self.hour:02d}" if self.hour is not None else "")
             + (f":{self.minute:02d}" if self.minute is not None else "")
-            + (f":{self.second}" if self.second is not None else "")
+            + (f":{self.second:02d}" if self.second is not None else "")
         )
 
     def __repr__(self) -> str:
