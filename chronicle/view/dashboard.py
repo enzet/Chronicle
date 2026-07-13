@@ -57,6 +57,7 @@ class MetricData:
 
     key: str
     label: str
+    action: str
     unit: str
     alpha: float
     values: list[float]
@@ -95,6 +96,11 @@ class MetricData:
         ]
         return "\n".join(parts)
 
+    def get_r(self) -> float | None:
+        all_values = [*self.values, self.today]
+        smoothed = make_ema(all_values, self.alpha)
+        return compute_r(smoothed[-1], self.thresholds)
+
 
 @dataclass
 class MetricsSection:
@@ -106,6 +112,13 @@ class MetricsSection:
 
     def add(self, data: MetricData) -> None:
         self.metrics.append(data)
+
+    def get_min_r(self) -> float:
+        return min(
+            metric.get_r()
+            for metric in self.metrics
+            if metric.get_r() is not None
+        )
 
 
 @dataclass
@@ -152,8 +165,12 @@ class DashboardData:
                 return _EXTRACTORS[metric_id]
             if metric_id.startswith("post_count_"):
                 return _post_extractor(metric_id[len("post_count_") :])
+            if metric_id.startswith("reply_count_"):
+                return _reply_extractor(metric_id[len("reply_count_") :])
             if metric_id.startswith("post_day_"):
                 return _post_day_extractor(metric_id[len("post_day_") :])
+            if metric_id.startswith("reply_day_"):
+                return _reply_day_extractor(metric_id[len("reply_count_") :])
             if metric_id.startswith("clean_") and metric_id.endswith("_day"):
                 return _clean_day_extractor(
                     metric_id[len("clean_") : -len("_day")]
@@ -290,6 +307,7 @@ class DashboardData:
                     MetricData(
                         key=metric_id,
                         label=metric_config.get("label", metric_id),
+                        action=metric_config.get("action"),
                         unit=metric_config.get("unit", ""),
                         alpha=float(metric_config.get("alpha", 0.9)),
                         values=values,
@@ -315,8 +333,16 @@ def _post_extractor(service_id: str) -> Callable[[Summary], float]:
     return lambda s: float(s.posts.get(service_id, 0))
 
 
+def _reply_extractor(service_id: str) -> Callable[[Summary], float]:
+    return lambda s: float(s.replies.get(service_id, 0))
+
+
 def _post_day_extractor(service_id: str) -> Callable[[Summary], float]:
     return lambda s: 1.0 if s.posts.get(service_id, 0) >= 1 else 0.0
+
+
+def _reply_day_extractor(service_id: str) -> Callable[[Summary], float]:
+    return lambda s: 1.0 if s.replies.get(service_id, 0) >= 1 else 0.0
 
 
 def _clean_day_extractor(object_id: str) -> Callable[[Summary], float]:
@@ -438,6 +464,64 @@ def _mifflin_bmr(
     return base + 5.0 if sex == "male" else base - 161.0
 
 
+_SECTION_COLORS: dict[str, str] = {
+    "Nutrition": "#FF8800",
+    "Fitness": "#00C000",
+    "Education": "#3366FF",
+    "Main": "#AA44AA",
+    "Development": "#009999",
+    "Social": "#FF4488",
+}
+
+
+def _section_trends_svg(data: DashboardData, days: int = 60) -> str:
+    """Return inline SVG of per-section average-r trend over the last days."""
+    import io
+
+    import matplotlib as mpl
+
+    mpl.use("svg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(10, 3))
+    x_range = list(range(-days, 1))
+
+    for section in data.metrics.values():
+        y: list[float] = []
+        for day_offset in x_range:
+            rs: list[float] = []
+            for metric in section.metrics:
+                all_vals = [*metric.values, metric.today]
+                smoothed = make_ema(all_vals, metric.alpha)
+                idx = len(smoothed) - 1 + day_offset
+                if idx < 0:
+                    continue
+                ts_series = metric.thresholds_series
+                if ts_series and idx < len(ts_series):
+                    ts = ts_series[idx]
+                else:
+                    ts = metric.thresholds
+                r = compute_r(smoothed[idx], ts)
+                if r is not None:
+                    rs.append(r)
+            y.append(sum(rs) / len(rs) if rs else float("nan"))
+        color = _SECTION_COLORS.get(section.label, "#888888")
+        ax.plot(x_range, y, label=section.label, color=color, linewidth=1.5)
+
+    ax.set_ylim(0, 3)
+    ax.set_yticks([0, 1, 2, 3])
+    ax.axhline(y=1, color=_RED, linewidth=0.5, linestyle="--", alpha=0.5)
+    ax.axhline(y=2, color=_ORANGE, linewidth=0.5, linestyle="--", alpha=0.5)
+    ax.legend(loc="lower left", fontsize=8, ncol=3)
+    ax.grid(axis="y", alpha=0.3)
+    fig.tight_layout()
+
+    buf = io.StringIO()
+    fig.savefig(buf, format="svg", bbox_inches="tight")
+    plt.close(fig)
+    return buf.getvalue()
+
+
 def _table_row(
     metric: MetricData, sport_viewer: SportViewer
 ) -> tuple[str, float | None]:
@@ -495,7 +579,10 @@ def _table_row(
                 style = cell_style(r)
                 attr = f' style="{style}"' if style else ""
                 if index >= len(ts_list) - 1 and r:
-                    cells.append(f'<td{attr} class="cell">{float(r):.2f}</td>')
+                    cells.append(
+                        '<td class="cell"></td>'
+                        f'<td{attr} class="cell">{float(r):.2f}</td>'
+                    )
                 else:
                     cells.append(f'<td{attr} class="cell"></td>')
 
@@ -508,11 +595,98 @@ def _table_row(
     return row, last_r
 
 
+HOUR_TO_CALORIES = [
+    (12, 1000),
+    (18, 2000),
+    (23, 2600),
+]
+METRIC_GOAL_THRESHOLD = 3
+METRIC_SOFT_MIN_THRESHOLD = 2
+METRIC_HARD_MIN_THRESHOLD = 1
+
+
 def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
-    """Print dashboard metrics in 3 columns of 26 chars (80 total)."""
+    """Print dashboard."""
     data: DashboardData = DashboardData(timeline, settings)
     column_width = 24
     content_w = column_width - 3
+
+    def r_to_text(r: int) -> str:
+        if r > METRIC_GOAL_THRESHOLD:
+            return ""
+        if r > METRIC_SOFT_MIN_THRESHOLD:
+            return "!"
+        if r > METRIC_HARD_MIN_THRESHOLD:
+            return "!!"
+        return "!!!"
+
+    nutrition_metrics = data.metrics["Nutrition"]
+    current_energy = 0
+    for metric in sorted(nutrition_metrics.metrics, key=lambda x: x.get_r()):
+        if metric.label == "+E":
+            current_energy = metric.today
+
+    current_hour = datetime.now().astimezone().hour
+    for hour, energy in HOUR_TO_CALORIES:
+        if current_hour < hour and current_energy < energy:
+            print(f"Eat {energy - current_energy:.0f} kcal more.")
+            break
+
+    main_metrics = data.metrics["Main"]
+    main_min_r: float = main_metrics.get_min_r()
+    if main_min_r < METRIC_SOFT_MIN_THRESHOLD:
+        print("Do main everyday tasks:")
+        for metric in sorted(main_metrics.metrics, key=lambda x: x.get_r()):
+            if metric.label in ("Teech", "Hair"):
+                continue
+            r = metric.get_r()
+            if r and r < METRIC_SOFT_MIN_THRESHOLD:
+                print(f"  - {metric.action} {r_to_text(r)}")
+        print()
+
+    sport_viewer: SportViewer = SportViewer(timeline)
+    sport_metrics = data.metrics["Fitness"]
+    home = []
+    gym = []
+    go_to_gym: bool = False
+    sorted_metrics = sorted(sport_metrics.metrics, key=lambda x: x.get_r())
+    for metric in sorted_metrics:
+        r = metric.get_r()
+        if metric.key.startswith("muscle_") and metric.key.endswith("_day"):
+            group = metric.key.removeprefix("muscle_").removesuffix("_day")
+            if sport_viewer.by_group[group]["home"]:
+                home.append((group, r))
+            if sport_viewer.by_group[group]["gym"]:
+                if r and r < METRIC_HARD_MIN_THRESHOLD:
+                    go_to_gym = True
+                gym.append((group, r))
+    main_exercises = set()
+
+    def print_group(group: str, place: str) -> None:
+        by_group = sport_viewer.by_group[group][place]
+        exercises = sorted(by_group.keys(), key=lambda x: -by_group[x])
+        if exercises[0] in main_exercises:
+            text_exercises = exercises[0]
+        else:
+            text_exercises = f"\033[1m{exercises[0]}\033[0m"
+        main_exercises.add(exercises[0])
+        if len(exercises) > 1:
+            text_exercises += ", " + ", ".join(exercises[1:])
+        body_part, subtype = group.split("/")
+        print(f"  {r:.2f} {body_part:9s} {subtype:10s} {text_exercises}")
+
+    if go_to_gym:
+        print("Go to gym:")
+        for group, r in gym:
+            if r and r < METRIC_SOFT_MIN_THRESHOLD:
+                print_group(group, "gym")
+        print()
+    elif home:
+        print("Do at home:")
+        for group, r in home:
+            if r and r < METRIC_SOFT_MIN_THRESHOLD:
+                print_group(group, "home")
+        print()
 
     def _fmt_value(metric: MetricData, smoothed_last: float) -> str:
         if metric.discrete_thresholds is not None:
@@ -580,7 +754,47 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
     for i in range(0, len(cells), _CLI_COLS):
         row = cells[i : i + _CLI_COLS]
         row += [pad] * (_CLI_COLS - len(row))
-        print(" ".join(row))
+
+
+def generate_section_html(
+    section: MetricsSection, i: int, sport_viewer: SportViewer
+) -> str:
+    """Generate HTML code of the section."""
+    card_parts: list[str] = []
+    card_parts.append('<div class="section">')
+    if section.display_settings.get("show_graphs", True):
+        card_parts.append(
+            f'<div style="display:flex;flex-wrap:wrap;gap:{_GAP}px;">'
+        )
+        card_parts += [
+            f"<div>"
+            f'<div class="card-label">{metric.label}</div>'
+            f'<div class="card-label">{metric.get_r():.2f}'
+            + (
+                f", {metric.today:.2f}"
+                if metric.display_settings.get("show_last_value", True)
+                else ""
+            )
+            + "</div>"
+            f"{metric.get_card(i)}</div>"
+            for metric in section.metrics
+        ]
+        card_parts.append("</div>")
+
+    if section.display_settings.get("show_hystogram", True):
+        rows: list[tuple[str, float | None]] = [
+            _table_row(m, sport_viewer) for m in section.metrics
+        ]
+        table_body = "".join(
+            x for x, _ in sorted(rows, key=lambda z: z[1] or 0.0)
+        )
+        card_parts.append(
+            f'<table class="hystogram">\n'
+            f"<tbody>{table_body}</tbody>\n"
+            "</table>\n"
+        )
+    card_parts.append("</div>")
+    return "".join(card_parts)
 
 
 def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
@@ -590,44 +804,39 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
     sport_viewer: SportViewer = SportViewer(timeline)
     food_viewer: FoodViewer = FoodViewer(timeline)
 
-    card_parts: list[str] = []
-    i = 0
-    for section_label, section in data.metrics.items():
-        card_parts.append('<div class="section">')
-        card_parts.append(f'<h3 class="section-label">{section_label}</h3>')
-        if section.display_settings.get("show_graphs", True):
-            card_parts.append(
-                f'<div style="display:flex;flex-wrap:wrap;gap:{_GAP}px;">'
-            )
-            for metric in section.metrics:
-                card_parts.append(
-                    f"<div>"
-                    f'<div class="card-label">{metric.label}</div>'
-                    + (
-                        f'<div class="card-label">{metric.today:.2f}</div>'
-                        if metric.display_settings.get("show_last_value", True)
-                        else ""
-                    )
-                    + f"{metric.get_card(i)}</div>"
-                )
-                i += 1
-            card_parts.append("</div>")
+    sections: dict[str, str] = {}
+    for i, section in enumerate(data.metrics.values()):
+        sections[section.label] = generate_section_html(
+            section, i, sport_viewer
+        )
 
-        if section.display_settings.get("show_hystogram", True):
-            rows: list[tuple[str, float | None]] = [
-                _table_row(m, sport_viewer) for m in section.metrics
-            ]
-            table_body = "".join(
-                x for x, _ in sorted(rows, key=lambda z: z[1] or 0.0)
-            )
-            card_parts.append(
-                f'<table class="hystogram">\n'
-                f"<tbody>{table_body}</tbody>\n"
-                "</table>\n"
-            )
-        card_parts.append("</div>")
+    svg_cards = f"""
+    <table>
+        <tr>
+            <td>{sections["Nutrition"]}</td>
+            <td>
+                {sections["Education"]}
+                {sections["Main"]}
+            </td>
+        </tr>
+        <tr>
+            <td>{sections["Fitness"]}</td>
+            <td>
+                {sections["Development"]}
+                {sections["Social"]}
+            </td>
+        </tr>
+    </table>
+    """
 
-    svg_cards = "\n".join(card_parts)
+    try:
+        trends_html = (
+            '<div style="margin:16px 0;">'
+            + _section_trends_svg(data)
+            + "</div>"
+        )
+    except ImportError:
+        trends_html = ""
 
     return (
         (
@@ -635,6 +844,7 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
             '<meta charset="utf-8">\n<title>Dashboard</title>\n'
             '<link rel="stylesheet" href="dashboard.css">\n</head>\n'
             "<body>\n"
+            f"{trends_html}\n"
             f"{svg_cards}\n"
         )
         + sport_viewer.get_html_exercises()

@@ -1,13 +1,14 @@
 """Harvest data from Memrise."""
 
 import argparse
+import json
 import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import TYPE_CHECKING, override
+from typing import override
 
 from chronicle.errors import ChronicleObjectTypeError
 from chronicle.event.common import LearnEvent
@@ -16,9 +17,6 @@ from chronicle.objects.core import Object, Service
 from chronicle.time import Moment, Time, Timedelta
 from chronicle.timeline import Timeline
 from chronicle.value import Subject
-
-if TYPE_CHECKING:
-    from chronicle.event.core import Event
 
 LANGUAGE_NAMES: dict[str, tuple[str, ...]] = {
     "/writing/armn": ("армянский алфавит",),
@@ -131,13 +129,34 @@ class MemriseImporter(Importer):
         if not isinstance(service, Service):
             raise ChronicleObjectTypeError(memrise_id, type(service), Service)
 
+        cache_path: Path = Path.home() / ".chronicle" / "memrise_cache.json"
+        mtime: float = self.path.stat().st_mtime
+
+        if cache_path.exists():
+            cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            if cached.get("mtime") == mtime:
+                for d in cached["events"]:
+                    timeline.events.append(
+                        LearnEvent(
+                            Time(d["time"]),
+                            source=d["source"],
+                            subject=Subject.from_string(d["subject"]),
+                            service=service,
+                            actions=d["actions"],
+                            duration=Timedelta.from_code(d["duration"])
+                            if d["duration"]
+                            else None,
+                        )
+                    )
+                return
+
         with self.path.open(encoding="utf-8") as input_file:
             data = input_file.read()
-
         parser = MemriseHTMLParser()
         parser.feed(data)
 
         actions: dict[str, int] = defaultdict(int)
+        event_dicts: list[dict] = []
 
         for (
             raw_course_name,
@@ -189,14 +208,31 @@ class MemriseImporter(Importer):
             # Hard fix Memrise data inconsistency.
             end = max(end, start)
 
-            event: Event = LearnEvent(
-                Time.from_moments(
-                    Moment.from_datetime(start), Moment.from_datetime(end)
-                ),
-                source=f"memrise {start}/{end} {course_name}",
-                subject=subject,
-                service=service,
-                actions=float(tests),
-                duration=duration,
+            time: Time = Time.from_moments(
+                Moment.from_datetime(start), Moment.from_datetime(end)
             )
-            timeline.events.append(event)
+            source: str = f"memrise {start}/{end} {course_name}"
+            event_dicts.append(
+                {
+                    "time": time.to_pseudo_edtf(),
+                    "source": source,
+                    "subject": subject.to_string(),
+                    "actions": float(tests),
+                    "duration": duration.to_json() if duration else None,
+                }
+            )
+            timeline.events.append(
+                LearnEvent(
+                    time,
+                    source=source,
+                    subject=subject,
+                    service=service,
+                    actions=float(tests),
+                    duration=duration,
+                )
+            )
+
+        cache_path.write_text(
+            json.dumps({"mtime": mtime, "events": event_dicts}),
+            encoding="utf-8",
+        )
