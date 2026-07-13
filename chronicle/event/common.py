@@ -543,6 +543,19 @@ class IronEvent(Event):
 class ResearchEvent(Event):
     """Event representing doing research."""
 
+    description: str | None = None
+    """Description of what was researched."""
+
+    duration: Timedelta | None = None
+    """Duration of the research event."""
+
+    arguments: ClassVar[Arguments] = (
+        Arguments(["research"], "research")
+        .add(Argument("description"), is_main=True)
+        .add_class_argument("duration", Timedelta)
+        .add_class_argument("tags", Tags)
+    )
+
 
 @dataclass
 class VoteEvent(Event):

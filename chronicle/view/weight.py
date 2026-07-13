@@ -33,7 +33,7 @@ class WeightViewer:
             result.append((moment, sum(nearby) / len(nearby)))
         return result
 
-    def plot(self, path: Path | None = None, window_days: int = 14) -> None:
+    def plot(self, path: Path | None = None, window_days: int = 30) -> None:
         """Plot weight dots and moving-average line."""
         points = self._collect()
         if not points:
