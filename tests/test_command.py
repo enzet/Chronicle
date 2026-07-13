@@ -579,7 +579,7 @@ def test_exercise_energy_expenditure() -> None:
     timeline: Timeline = parse("2000-01-01\nchin_ups 3x5 25kcal")
     summary: Summary = timeline.get_summary()
 
-    assert summary.energy_expenditure == 25.0  # noqa: PLR2004
+    assert summary.energy_expenditure == 50.0  # noqa: PLR2004
 
 
 def test_exercise_summary() -> None:
