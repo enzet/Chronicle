@@ -1,5 +1,6 @@
 """Timeline, containing events and objects."""
 
+import bisect
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -74,6 +75,9 @@ class Timeline:
     def __init__(self) -> None:
         self.events: list[Event] = []
         """List of events. May be unsorted."""
+
+        self._weight_cache: list[tuple[datetime, float]] | None = None
+        """Sorted (moment, weight) pairs, built lazily by get_weight."""
 
         self.tasks: list[Event] = []
         """List of planned events."""
@@ -167,6 +171,8 @@ class Timeline:
             event.is_task = is_task
             event.is_planned = is_planned
             self.events.append(event)
+            if isinstance(event, WeightEvent):
+                self._weight_cache = None
         else:
             message = (
                 f"No event class for prefix `{prefix}` in command `{command}`."
@@ -223,18 +229,16 @@ class Timeline:
 
     def get_weight(self, point: datetime) -> float | None:
         """Get the last recorded body weight at or before the given point."""
-        last: WeightEvent | None = None
-        for event in self.events:
-            if not isinstance(event, WeightEvent):
-                continue
-            moment = event.time.get_moment()
-            if moment <= point and (
-                last is None or moment > last.time.get_moment()
-            ):
-                last = event
-        if last is None or last.mass is None:
+        if self._weight_cache is None:
+            self._weight_cache = sorted(
+                (e.time.get_moment(), e.mass.value)
+                for e in self.events
+                if isinstance(e, WeightEvent) and e.mass is not None
+            )
+        idx = bisect.bisect_right(self._weight_cache, (point, float("inf"))) - 1
+        if idx < 0:
             return None
-        return last.mass.value
+        return self._weight_cache[idx][1]
 
     def get_events(self, filter_: Callable | None = None) -> list[Event]:
         """Get events filtered by `filter_`."""
