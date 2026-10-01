@@ -20,8 +20,19 @@ _TEXT = "#1A1A1A"
 _MUTED = "#999999"
 _GREEN = "#00C000"
 _ORANGE = "#FF8800"
-_RED = "#FF3333"
 _NEUTRAL = "#AAAAAA"
+
+GRADIENTS = [
+    ((0xFF, 0x88, 0x33), (0xFF, 0x33, 0x33)),  # ("#FF8833", "#FF3333"),
+    ((0xEE, 0xFF, 0x00), (0xFF, 0xCC, 0x00)),  # ("#EEFF00", "#FFCC00"),
+    ((0x00, 0xDD, 0x00), (0x99, 0xDD, 0x00)),  # ("#00DD00", "#99DD00"),
+]
+GRADIENTS_BLACK = [
+    ((0x30, 0x30, 0x30), (0x00, 0x00, 0x00)),  # ("#444444", "#000000"),
+    ((0x98, 0x98, 0x98), (0x68, 0x68, 0x68)),  # ("#AAAAAA", "#666666"),
+    ((0xFF, 0xFF, 0xFF), (0xD0, 0xD0, 0xD0)),  # ("#FFFFFF", "#CCCCCC"),
+]
+_RED = "#" + "".join(f"{x:02x}" for x in GRADIENTS[0][1])
 
 # ANSI terminal colours.
 _ANSI_GREEN = "\033[32m"
@@ -300,13 +311,6 @@ def compute_r(value: float, thresholds: Thresholds) -> float | None:
         denom = hard_max - soft_max
         return 1 + (hard_max - value) / denom if denom else 1
     return 3
-
-
-GRADIENTS = [
-    ((0xFF, 0x88, 0x33), (0xFF, 0x33, 0x33)),  # ("#FF8833", "#FF3333"),
-    ((0xEE, 0xFF, 0x00), (0xFF, 0xCC, 0x00)),  # ("#EEFF00", "#FFCC00"),
-    ((0x00, 0xDD, 0x00), (0x99, 0xDD, 0x00)),  # ("#00DD00", "#99DD00"),
-]
 
 
 def r_to_hex_color(r: float) -> str:

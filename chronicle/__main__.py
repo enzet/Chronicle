@@ -312,9 +312,15 @@ def main() -> None:
                 SportViewer(timeline).plot_sport()
 
             elif arguments.sub_command == "weight":
+                from chronicle.settings import Settings
                 from chronicle.view.weight import WeightViewer
 
-                WeightViewer(timeline).plot()
+                settings_path = (
+                    Path(arguments.settings)
+                    if arguments.settings
+                    else Path.home() / "program" / "personal" / "settings.json"
+                )
+                WeightViewer(timeline, Settings(settings_path)).plot()
 
         elif command == "timeline":
             timeline.print()

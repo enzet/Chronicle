@@ -117,6 +117,9 @@ class MedicationEvent(Event):
         if is_main and self.value is not None and self.medication == "d3":
             summary.register_vitamin_d(self.value * ratio)
 
+        if is_main and self.value is not None and self.medication == "c":
+            summary.register_vitamin_c(self.value * ratio)
+
 
 @dataclass
 class AppointmentEvent(Event):

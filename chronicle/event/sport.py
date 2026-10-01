@@ -98,8 +98,6 @@ class RunEvent(MoveEvent):
 
     arguments: ClassVar[Arguments] = MoveEvent.arguments.replace(["run"], "run")
 
-    color: ClassVar[str] = "#FF8800"
-
     @override
     def register_summary(
         self, summary: Summary, ratio: float = 1.0, *, is_main: bool = True
@@ -116,7 +114,6 @@ class HikeEvent(MoveEvent):
     arguments: ClassVar[Arguments] = MoveEvent.arguments.replace(
         ["hike"], "hike"
     )
-    color: ClassVar[str] = "#FF8800"
 
 
 @dataclass
@@ -126,7 +123,6 @@ class LongboardEvent(MoveEvent):
     arguments: ClassVar[Arguments] = MoveEvent.arguments.replace(
         ["longboard"], "longboard"
     )
-    color: ClassVar[str] = "#FF8800"
 
 
 @dataclass
@@ -136,7 +132,6 @@ class WalkEvent(MoveEvent):
     arguments: ClassVar[Arguments] = MoveEvent.arguments.replace(
         ["walk"], "walk"
     )
-    color: ClassVar[str] = "#CCCCCC"
 
 
 @dataclass
@@ -390,12 +385,13 @@ class StumpRemovalEvent(HeavyLabourEvent):
     """Event representing tree stump removal or heavy digging."""
 
     muscle_groups: ClassVar[dict[str, float]] = {
-        "back/horizontal": 0.3,
-        "legs/quads": 0.25,
+        "back/horizontal": 0.25,
+        "legs/quads": 0.2,
         "arms/biceps": 0.15,
+        "core/extension": 0.15,
         "arms/triceps": 0.1,
         "core/stabilizers": 0.1,
-        "shoulders/side": 0.1,
+        "shoulders/side": 0.05,
     }
 
     arguments: ClassVar[Arguments] = HeavyLabourEvent.arguments.replace(
@@ -708,6 +704,17 @@ class DumbbellCurlEvent(
 
 
 @dataclass
+class BicepsCurlMachineEvent(
+    ExerciseEvent,
+    command="biceps_curl_machine",
+    muscle_groups={"arms/biceps": 1.0},
+    equipment={"biceps_curl_machine"},
+    kcal_per_kg_rep=0.043,  # ROM ~0.35 m
+):
+    """Event representing biceps curl on a machine."""
+
+
+@dataclass
 class LegPressEvent(
     ExerciseEvent,
     command="leg_press",
@@ -716,6 +723,17 @@ class LegPressEvent(
     kcal_per_kg_rep=0.049,  # ROM ~0.4 m
 ):
     """Event representing leg press machine exercise."""
+
+
+@dataclass
+class SeatedLegPressEvent(
+    ExerciseEvent,
+    command="seated_leg_press",
+    muscle_groups={"legs/quads": 0.6, "legs/glutes": 0.4},
+    equipment={"seated_leg_press_machine"},
+    kcal_per_kg_rep=0.049,  # ROM ~0.4 m
+):
+    """Event representing seated leg press machine exercise."""
 
 
 @dataclass
@@ -755,10 +773,29 @@ class DumbbellOverheadTricepExtensionEvent(
 class DeadBugEvent(
     ExerciseEvent,
     command="dead_bug",
-    muscle_groups={"core/stabilizers": 1.0},
+    muscle_groups={
+        "core/abs": 0.5,
+        "core/stabilizers": 0.35,
+        "core/obliques": 0.15,
+    },
     kcal_per_rep=0.04,
 ):
     """Event representing dead bug exercise."""
+
+
+@dataclass
+class BirdDogEvent(
+    ExerciseEvent,
+    command="bird_dog",
+    muscle_groups={
+        "core/stabilizers": 0.35,
+        "core/extension": 0.3,
+        "legs/glutes": 0.2,
+        "core/obliques": 0.15,
+    },
+    kcal_per_rep=0.04,
+):
+    """Event representing bird dog exercise."""
 
 
 @dataclass
@@ -841,3 +878,39 @@ class FacePullsEvent(
     kcal_per_kg_rep=0.049,  # ROM ~0.4 m
 ):
     """Event representing face pulls exercise."""
+
+
+@dataclass
+class ReverseFlyesEvent(
+    ExerciseEvent,
+    command="reverse_flyes",
+    muscle_groups={"shoulders/rear": 0.6, "back/horizontal": 0.4},
+    equipment={"dumbbell"},
+    limbs=2,
+    kcal_per_kg_rep=0.084,  # ROM ~0.55 m arc, 20% efficiency (isolation)
+):
+    """Event representing reverse flyes (bent-over dumbbell rear delt fly)."""
+
+    bodyweight_fraction: ClassVar[float | None] = 0.05
+
+
+@dataclass
+class HipAdductionEvent(
+    ExerciseEvent,
+    command="hip_adduction",
+    muscle_groups={"legs/adductors": 1.0},
+    equipment={"hip_adductor_machine"},
+    kcal_per_kg_rep=0.037,  # ROM ~0.3 m
+):
+    """Event representing hip adduction machine exercise."""
+
+
+@dataclass
+class HipAbductionEvent(
+    ExerciseEvent,
+    command="hip_abduction",
+    muscle_groups={"legs/abductors": 1.0},
+    equipment={"hip_abductor_machine"},
+    kcal_per_kg_rep=0.037,  # ROM ~0.3 m
+):
+    """Event representing hip abduction machine exercise."""

@@ -815,14 +815,13 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
         <tr>
             <td>{sections["Nutrition"]}</td>
             <td>
-                {sections["Education"]}
+                {sections["Intellectual"]}
                 {sections["Main"]}
             </td>
         </tr>
         <tr>
             <td>{sections["Fitness"]}</td>
             <td>
-                {sections["Development"]}
                 {sections["Social"]}
             </td>
         </tr>
