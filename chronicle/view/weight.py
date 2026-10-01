@@ -6,14 +6,20 @@ from pathlib import Path
 from matplotlib import pyplot as plt
 
 from chronicle.event.common import WeightEvent
+from chronicle.settings import Settings
 from chronicle.timeline import Timeline
+
+_UNDERWEIGHT_BMI: float = 18.5
 
 
 class WeightViewer:
     """Viewer for body weight history."""
 
-    def __init__(self, timeline: Timeline) -> None:
+    def __init__(
+        self, timeline: Timeline, settings: Settings | None = None
+    ) -> None:
         self.timeline = timeline
+        self.settings = settings
 
     def _collect(self) -> list[tuple[datetime, float]]:
         return sorted(
@@ -42,10 +48,6 @@ class WeightViewer:
         times = [t for t, _ in points]
         values = [v for _, v in points]
 
-        avg = self._moving_average(points, window_days)
-        avg_times = [t for t, _ in avg]
-        avg_values = [v for _, v in avg]
-
         plt.rcParams["font.family"] = "SF Pro"
         plt.rcParams["font.size"] = 9
         for position in ("right", "top", "left", "bottom"):
@@ -57,16 +59,35 @@ class WeightViewer:
         ax.scatter(
             times, values, s=10, color="#AAAAAA", zorder=2, label="measurement"
         )
-        ax.plot(
-            avg_times,
-            avg_values,
-            color="#0080FF",
-            linewidth=1.5,
-            zorder=3,
-            label=f"{window_days}-day avg",
-        )
+        averages = {
+            14: ("#66AAFF", 1.2),
+            window_days: ("#0080FF", 1.5),
+        }
+        for i, (window, (color, linewidth)) in enumerate(
+            sorted(averages.items())
+        ):
+            avg = self._moving_average(points, window)
+            ax.plot(
+                [t for t, _ in avg],
+                [v for _, v in avg],
+                color=color,
+                linewidth=linewidth,
+                zorder=3 + i,
+                label=f"{window}-day average",
+            )
+        if self.settings is not None:
+            height_m = float(self.settings.get("height", 170)) / 100
+            underweight_mass = _UNDERWEIGHT_BMI * height_m**2
+            ax.axhline(
+                underweight_mass,
+                color="#FF0000",
+                linewidth=1,
+                linestyle="--",
+                zorder=1,
+                label="BMI 18.5",
+            )
         ax.set_ylabel("kg")
-        ax.legend(loc="upper left")
+        ax.legend(loc="lower right")
 
         if path:
             fig.set_size_inches(14, 4)
