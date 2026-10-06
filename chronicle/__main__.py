@@ -78,13 +78,13 @@ def main() -> None:
     sub_parsers = argument_parser.add_subparsers(dest="command")
 
     dashboard_parser = sub_parsers.add_parser(
-        "dashboard", help="generate static SVG dashboard"
+        "dashboard", help="generate HTML dashboard"
     )
     dashboard_parser.add_argument(
         "--output",
         "-o",
         metavar="FILE",
-        help="write SVG to FILE (default: stdout)",
+        help="write HTML to FILE (default: stdout)",
     )
     dashboard_parser.add_argument(
         "--terminal",
@@ -190,6 +190,13 @@ def main() -> None:
     view_books_parser.add_argument("--title", default=None, type=str)
     view_books_parser.add_argument(
         "--finished", default=False, action="store_true"
+    )
+    view_books_parser.add_argument(
+        "--html",
+        default=None,
+        type=str,
+        metavar="<path>",
+        help="write result table to HTML file",
     )
 
     view_podcasts_parser = view_sub_parsers.add_parser("podcasts")
@@ -365,22 +372,12 @@ def main() -> None:
             print_dashboard_cli(timeline, settings)
             return
 
-        import shutil
-
-        from chronicle.view.dashboard import (
-            DASHBOARD_CSS_PATH,
-            generate_dashboard_html,
-        )
+        from chronicle.view.dashboard import generate_dashboard_html
 
         output_path = arguments.output
         content = generate_dashboard_html(timeline, settings)
         if output_path:
             Path(output_path).write_text(content, encoding="utf-8")
-            if output_path.endswith(".html"):
-                shutil.copy(
-                    DASHBOARD_CSS_PATH,
-                    Path(output_path).parent / "dashboard.css",
-                )
         else:
             print(content)
         return

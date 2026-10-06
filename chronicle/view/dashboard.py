@@ -3,7 +3,8 @@
 Renders a self-contained page: an overview of section scores with 30-day
 trends, a list of the most urgent actions, and one card per section, where
 every metric occupies a single compact row with a status dot, an optional
-sparkline, a daily heatmap strip, the current score, and today's value.
+sparkline, a daily heatmap strip ending with the current score, and today's
+value.
 """
 
 import itertools
@@ -607,7 +608,9 @@ _MAX_ATTENTION_ITEMS: int = 14
 _MAX_R: float = 3.0
 
 _SYSTEM_RED: tuple[int, int, int] = (255, 59, 48)
+_SYSTEM_ORANGE_RED: tuple[int, int, int] = (255, 120, 20)
 _SYSTEM_ORANGE: tuple[int, int, int] = (255, 149, 0)
+_SYSTEM_ORANGE_YELLOW: tuple[int, int, int] = (255, 170, 0)
 _SYSTEM_YELLOW: tuple[int, int, int] = (255, 204, 0)
 _SYSTEM_LIME: tuple[int, int, int] = (164, 214, 76)
 _SYSTEM_GREEN: tuple[int, int, int] = (52, 199, 89)
@@ -634,9 +637,9 @@ def r_color(r: float | None) -> str:
         return "var(--empty)"
     r = max(0.0, min(_MAX_R, r))
     if r < 1:
-        rgb = _mix(_SYSTEM_RED, _SYSTEM_ORANGE, r)
+        rgb = _mix(_SYSTEM_RED, _SYSTEM_ORANGE_RED, r)
     elif r < 2:  # noqa: PLR2004
-        rgb = _mix(_SYSTEM_ORANGE, _SYSTEM_YELLOW, r - 1)
+        rgb = _mix(_SYSTEM_ORANGE_YELLOW, _SYSTEM_YELLOW, r - 1)
     else:
         rgb = _mix(_SYSTEM_LIME, _SYSTEM_GREEN, r - 2)
     return f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
@@ -718,15 +721,25 @@ def _today_html(metric: MetricData) -> str:
     )
 
 
-def heatmap_svg(rs: list[float | None]) -> str:
-    """Return a one-row heatmap strip, one cell per day."""
+def _score_text(r: float | None) -> str:
+    return "–" if r is None else f"{r:.2f}"
+
+
+def heatmap_html(rs: list[float | None]) -> str:
+    """Return a one-row heatmap strip, one cell per day.
+
+    The last cell is today: it is wide and shows the current score.
+    """
+    past = rs[:-1]
     rects = "".join(
         f'<rect x="{i}" width="1.02" height="1" fill="{r_color(r)}"/>'
-        for i, r in enumerate(rs)
+        for i, r in enumerate(past)
     )
     return (
-        f'<svg class="heat" viewBox="0 0 {len(rs)} 1"'
+        f'<span class="heat"><svg viewBox="0 0 {len(past)} 1"'
         f' preserveAspectRatio="none">{rects}</svg>'
+        f'<span class="now num" style="background:{r_color(rs[-1])}">'
+        f"{_score_text(rs[-1])}</span></span>"
     )
 
 
@@ -954,7 +967,10 @@ def _section_html(
         columns.append("84px")
     if show_heatmap:
         columns.append("1fr")
-    columns += ["minmax(84px, 120px)", "32px", "104px"]
+    columns.append("minmax(84px, 120px)")
+    if not show_heatmap:
+        columns.append("32px")
+    columns.append("104px")
     cols = " ".join(columns)
 
     end: datetime = datetime.now().astimezone() - timedelta(hours=DAY_THRESHOLD)
@@ -967,11 +983,10 @@ def _section_html(
             f'<span class="span"><span>{start:%b %-d}</span>'
             f"<span>{end:%b %-d}</span></span>"
         )
-    axis += [
-        '<span>Today <span class="avg">· avg</span></span>',
-        '<span class="r">Score</span>',
-        '<span class="today">Value</span>',
-    ]
+    axis.append('<span>Today <span class="avg">· avg</span></span>')
+    if not show_heatmap:
+        axis.append('<span class="r">Score</span>')
+    axis.append('<span class="today">Value</span>')
 
     def current(metric: MetricData) -> float:
         value = rs_by_metric[metric.key][-1]
@@ -984,16 +999,15 @@ def _section_html(
         color = r_color(r)
         cells: list[str] = [
             f'<span class="label" title="{escape(metric.action or "")}">'
-            f'<i style="background:{color}"></i>{escape(metric.label)}</span>'
+            f"{escape(metric.label)}</span>"
         ]
         if show_graphs:
             cells.append(sparkline_svg(metric, color))
         if show_heatmap:
-            cells.append(heatmap_svg(rs))
+            cells.append(heatmap_html(rs))
         cells.append(bullet_svg(metric))
-        cells.append(
-            f'<span class="r num">{"" if r is None else f"{r:.2f}"}</span>'
-        )
+        if not show_heatmap:
+            cells.append(f'<span class="r num">{_score_text(r)}</span>')
         cells.append(f'<span class="today num">{_today_html(metric)}</span>')
         row = "".join(cells)
 
