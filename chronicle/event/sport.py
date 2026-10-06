@@ -829,6 +829,21 @@ class LowRowEvent(
 
 
 @dataclass
+class IsoLateralRowEvent(
+    ExerciseEvent,
+    command="iso_lateral_row",
+    muscle_groups={
+        "back/horizontal": 0.6,
+        "arms/biceps": 0.2,
+        "shoulders/rear": 0.2,
+    },
+    equipment={"iso_lateral_row_machine"},
+    kcal_per_kg_rep=0.049,  # ROM ~0.4 m
+):
+    """Event representing iso-lateral row machine exercise."""
+
+
+@dataclass
 class PecFlyEvent(
     ExerciseEvent,
     command="pec_fly",
@@ -909,7 +924,7 @@ class HipAdductionEvent(
 class HipAbductionEvent(
     ExerciseEvent,
     command="hip_abduction",
-    muscle_groups={"legs/abductors": 1.0},
+    muscle_groups={"legs/glutes": 1.0},
     equipment={"hip_abductor_machine"},
     kcal_per_kg_rep=0.037,  # ROM ~0.3 m
 ):
