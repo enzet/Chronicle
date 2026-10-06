@@ -1,11 +1,130 @@
-* {box-sizing: border-box;}
-body {font-family: "SF Pro", sans-serif; background: #f5f5f5; margin: 0; padding: 16px;}
-table {border-collapse: collapse; margin-top: 16px;}
-th, td {padding: 3px 7px;}
-table.hystogram tr td {font-size: 11px; padding: 0 3px;}
-table.hystogram tr td.cell, th.cell {border: none; padding: 0 0.5px;}
-th {font-weight: bold;}
-.unit {color: #999999; font-weight: 400; font-size: 9px;}
-.card-label {font-size: 11px; color: #666; margin-bottom: 2px;}
-a {text-decoration: none;}
-td {text-wrap: nowrap;}
+:root {
+  --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #86868b;
+  --sep: rgba(0, 0, 0, .07); --empty: rgba(0, 0, 0, .05);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 20px rgba(0, 0, 0, .04);
+  --link: #0071e3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000; --card: #1c1c1e; --text: #f5f5f7; --muted: #98989d;
+    --sep: rgba(255, 255, 255, .09); --empty: rgba(255, 255, 255, .07);
+    --shadow: none; --link: #2997ff;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 13px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 1440px; margin: 0 auto; padding: 32px 24px 48px; }
+a { color: var(--link); text-decoration: none; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+
+.card {
+  background: var(--card); border-radius: 10px;
+}
+
+.overview {
+  display: grid; gap: 12px; margin-bottom: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.tile {
+  padding: 14px 16px; display: grid; align-items: center;
+  grid-template-columns: 48px 1fr; column-gap: 14px;
+}
+.tile .name { font-size: 13px; font-weight: 600; }
+.tile .name i {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: 6px; vertical-align: 1px;
+}
+.tile .trend { display: block; width: 100%; height: 30px; margin-top: 4px; }
+
+.attention {
+  padding: 12px 16px; margin-bottom: 12px; display: flex; flex-wrap: wrap;
+  align-items: center; gap: 6px 8px;
+}
+.attention .title { font-weight: 600; margin-right: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+  border-radius: 999px; background: var(--empty); font-size: 12px;
+}
+
+.sections { columns: 2 560px; column-gap: 12px; }
+.section {
+  break-inside: avoid; margin-bottom: 12px; padding: 14px 16px 8px;
+  display: block;
+}
+.section h2 {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin: 0 0 4px; font-size: 17px; font-weight: 600;
+  letter-spacing: -.01em;
+}
+.section h2 .score { font-size: 13px; font-weight: 500; }
+
+.row {
+  display: grid; grid-template-columns: var(--cols); align-items: center;
+  column-gap: 10px; min-height: 24px; padding: 3px 0;
+}
+.row.axis {
+  border-top: none; min-height: 0; padding: 0 0 2px; font-size: 10px;
+  color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+}
+.axis .span { display: flex; justify-content: space-between; }
+.label {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.label i {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: 8px; vertical-align: 0;
+}
+.heat {
+  display: block; width: 100%; height: 12px; border-radius: 3px;
+  shape-rendering: crispEdges;
+}
+.spark { display: block; width: 100%; height: 22px; overflow: visible; }
+.bullet { display: block; width: 100%; height: 16px; overflow: visible; }
+.axis .avg { color: var(--link); }
+.r, .today { text-align: right; }
+.today { white-space: nowrap; }
+.today .goal { color: var(--muted); }
+.today small { font-size: 10px; }
+
+details.metric > summary { list-style: none; cursor: pointer; }
+details.metric > summary::-webkit-details-marker { display: none; }
+details.metric > summary .label::after {
+  content: "›"; color: var(--muted); margin-left: 6px;
+  display: inline-block; transition: transform .15s;
+}
+details.metric[open] > summary .label::after { transform: rotate(90deg); }
+.exercises { padding: 2px 0 8px 16px; font-size: 12px; }
+.exercises div { padding: 2px 0; }
+.exercises .place {
+  display: inline-block; min-width: 64px; color: var(--muted);
+}
+
+details.reference { margin-bottom: 12px; padding: 0 16px; }
+details.reference > summary {
+  cursor: pointer; padding: 14px 0; font-size: 17px; font-weight: 600;
+  list-style: none;
+}
+details.reference > summary::-webkit-details-marker { display: none; }
+details.reference > summary::after {
+  content: "›"; float: right; color: var(--muted);
+  transition: transform .15s;
+}
+details.reference[open] > summary::after { transform: rotate(90deg); }
+.scroll { overflow-x: auto; padding-bottom: 14px; }
+.scroll table { border-collapse: collapse; font-size: 12px; width: 100%; }
+.scroll th, .scroll td {
+  padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--sep);
+  white-space: nowrap;
+}
+.scroll th {
+  font-weight: 600; color: var(--muted); font-size: 11px;
+  position: sticky; top: 0; background: var(--card);
+}
+.scroll td[style*="background"] { color: #1d1d1f; }
+.scroll small { font-weight: 400; }

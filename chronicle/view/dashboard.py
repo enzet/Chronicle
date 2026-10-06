@@ -1,8 +1,17 @@
-"""Static SVG dashboard generation."""
+"""HTML dashboard generation.
 
+Renders a self-contained page: an overview of section scores with 30-day
+trends, a list of the most urgent actions, and one card per section, where
+every metric occupies a single compact row with a status dot, an optional
+sparkline, a daily heatmap strip, the current score, and today's value.
+"""
+
+import itertools
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from html import escape
 from pathlib import Path
 from typing import Literal, cast
 
@@ -12,29 +21,20 @@ from chronicle.timeline import Timeline
 from chronicle.value import Language
 from chronicle.view.food import FoodViewer
 from chronicle.view.graph import (
-    _CARD_WIDTH,
     _CLI_COLS,
-    _GAP,
-    _GRAPH_CARD_HEIGHT,
     _GREEN,
     _NEUTRAL,
     _ORANGE,
     _RED,
-    _SPARKLINE_HEIGHT,
-    _SPARKLINE_WIDTH,
     DiscreteThresholds,
     Thresholds,
     WindowCondition,
-    cell_style,
     compute_r,
     discrete_color,
     make_ema,
     metric_color,
-    sparkline_svg,
 )
 from chronicle.view.sport import SportViewer
-
-DASHBOARD_CSS_PATH: Path = Path(__file__).parent / "dashboard.css"
 
 _RUSSIAN = Language.from_json("ru")
 _ENGLISH = Language.from_json("en")
@@ -43,12 +43,6 @@ DAY_THRESHOLD: int = 5
 
 
 local_timezone = datetime.now().astimezone().tzinfo
-_TABLE_DAYS: int = int(
-    (
-        datetime.now(tz=local_timezone)
-        - datetime(2026, 3, 12, tzinfo=local_timezone)
-    ).days
-)
 
 
 @dataclass
@@ -66,35 +60,6 @@ class MetricData:
     thresholds_series: list[Thresholds] | None = None
     discrete_thresholds: DiscreteThresholds | None = None
     display_settings: dict[str, str] = field(default_factory=dict)
-
-    def get_card(self, index: int) -> str:
-        """Return an SVG element containing the sparkline graph."""
-        sparkline_x = 1
-        sparkline_y = 1
-        clip_id = f"g{index}"
-        parts: list[str] = [
-            f'<svg xmlns="http://www.w3.org/2000/svg"'
-            f' width="{_CARD_WIDTH}" height="{_GRAPH_CARD_HEIGHT}"'
-            f' viewBox="0 0 {_CARD_WIDTH} {_GRAPH_CARD_HEIGHT}">',
-            f'<clipPath id="{clip_id}">'
-            f'<rect x="{sparkline_x}" y="{sparkline_y}"'
-            f' width="{_SPARKLINE_WIDTH}" height="{_SPARKLINE_HEIGHT}"/>'
-            f"</clipPath>",
-            f'<g clip-path="url(#{clip_id})">',
-            sparkline_svg(
-                self.values,
-                self.today,
-                self.thresholds,
-                self.alpha,
-                sparkline_x,
-                sparkline_y,
-                self.thresholds_series,
-                self.discrete_thresholds,
-            ),
-            "</g>",
-            "</svg>",
-        ]
-        return "\n".join(parts)
 
     def get_r(self) -> float | None:
         all_values = [*self.values, self.today]
@@ -422,6 +387,9 @@ _EXTRACTORS: dict[str, Callable[[Summary], float]] = {
     "muscle_back/horizontal": lambda s: float(
         s.muscle_groups.get("back/horizontal", 0)
     ),
+    "muscle_shoulders/front": lambda s: float(
+        s.muscle_groups.get("shoulders/front", 0)
+    ),
     "muscle_shoulders/side": lambda s: float(
         s.muscle_groups.get("shoulders/side", 0)
     ),
@@ -433,6 +401,9 @@ _EXTRACTORS: dict[str, Callable[[Summary], float]] = {
     ),
     "muscle_arms/triceps": lambda s: float(
         s.muscle_groups.get("arms/triceps", 0)
+    ),
+    "muscle_arms/forearms": lambda s: float(
+        s.muscle_groups.get("arms/forearms", 0)
     ),
     "muscle_core/abs": lambda s: float(s.muscle_groups.get("core/abs", 0)),
     "muscle_core/extension": lambda s: float(
@@ -451,6 +422,9 @@ _EXTRACTORS: dict[str, Callable[[Summary], float]] = {
     "muscle_legs/hamstrings": lambda s: float(
         s.muscle_groups.get("legs/hamstrings", 0)
     ),
+    "muscle_legs/adductors": lambda s: float(
+        s.muscle_groups.get("legs/adductors", 0)
+    ),
     "muscle_calves": lambda s: float(s.muscle_groups.get("calves", 0)),
     "commits": lambda s: float(sum(s.commits.values())),
 }
@@ -462,137 +436,6 @@ def _mifflin_bmr(
     """Mifflin-St Jeor basal metabolic rate in kcal/day."""
     base = 10.0 * weight_kg + 6.25 * height_cm - 5.0 * age
     return base + 5.0 if sex == "male" else base - 161.0
-
-
-_SECTION_COLORS: dict[str, str] = {
-    "Nutrition": "#FF8800",
-    "Fitness": "#00C000",
-    "Education": "#3366FF",
-    "Main": "#AA44AA",
-    "Development": "#009999",
-    "Social": "#FF4488",
-}
-
-
-def _section_trends_svg(data: DashboardData, days: int = 60) -> str:
-    """Return inline SVG of per-section average-r trend over the last days."""
-    import io
-
-    import matplotlib as mpl
-
-    mpl.use("svg")
-    import matplotlib.pyplot as plt
-
-    fig, ax = plt.subplots(figsize=(10, 3))
-    x_range = list(range(-days, 1))
-
-    for section in data.metrics.values():
-        y: list[float] = []
-        for day_offset in x_range:
-            rs: list[float] = []
-            for metric in section.metrics:
-                all_vals = [*metric.values, metric.today]
-                smoothed = make_ema(all_vals, metric.alpha)
-                idx = len(smoothed) - 1 + day_offset
-                if idx < 0:
-                    continue
-                ts_series = metric.thresholds_series
-                if ts_series and idx < len(ts_series):
-                    ts = ts_series[idx]
-                else:
-                    ts = metric.thresholds
-                r = compute_r(smoothed[idx], ts)
-                if r is not None:
-                    rs.append(r)
-            y.append(sum(rs) / len(rs) if rs else float("nan"))
-        color = _SECTION_COLORS.get(section.label, "#888888")
-        ax.plot(x_range, y, label=section.label, color=color, linewidth=1.5)
-
-    ax.set_ylim(0, 3)
-    ax.set_yticks([0, 1, 2, 3])
-    ax.axhline(y=1, color=_RED, linewidth=0.5, linestyle="--", alpha=0.5)
-    ax.axhline(y=2, color=_ORANGE, linewidth=0.5, linestyle="--", alpha=0.5)
-    ax.legend(loc="lower left", fontsize=8, ncol=3)
-    ax.grid(axis="y", alpha=0.3)
-    fig.tight_layout()
-
-    buf = io.StringIO()
-    fig.savefig(buf, format="svg", bbox_inches="tight")
-    plt.close(fig)
-    return buf.getvalue()
-
-
-def _table_row(
-    metric: MetricData, sport_viewer: SportViewer
-) -> tuple[str, float | None]:
-    last_r: float | None = None
-
-    all_vals = [*metric.values, metric.today]
-
-    cells: list[str] = []
-    if metric.discrete_thresholds is not None:
-        dt = metric.discrete_thresholds
-        n = len(all_vals)
-        for i in range(_TABLE_DAYS):
-            idx = n - _TABLE_DAYS + i
-            if idx < 0:
-                cells.append(
-                    f'<td class="cell" style="background:{_RED}88"></td>'
-                )
-                continue
-            v = all_vals[idx]
-            if v > 0:
-                cells.append(
-                    f'<td style="background:{_GREEN}88" class="cell"></td>'
-                )
-                last_r = 3
-            else:
-                day_color = discrete_color(all_vals[: idx + 1], dt)
-                cells.append(
-                    f'<td style="background:{day_color}88" class="cell"></td>'
-                )
-                if day_color == _GREEN:
-                    last_r = 3
-                if day_color == _ORANGE:
-                    last_r = 1.5
-                if day_color == _RED:
-                    last_r = 0
-    else:
-        smoothed = make_ema(all_vals, metric.alpha)
-        last_14 = smoothed[-_TABLE_DAYS:]
-        last_14 = [0.0] * (_TABLE_DAYS - len(last_14)) + last_14
-
-        if metric.thresholds_series:
-            ts_list = metric.thresholds_series[-_TABLE_DAYS:]
-            ts_list = [Thresholds()] * (_TABLE_DAYS - len(ts_list)) + ts_list
-        else:
-            ts_list = [metric.thresholds] * _TABLE_DAYS
-
-        for index, (value, ts) in enumerate(zip(last_14, ts_list, strict=True)):
-            if value == 0.0:
-                cells.append(
-                    f'<td class="cell" style="background:{_RED}88"></td>'
-                )
-            else:
-                r: float | None = compute_r(value, ts)
-                last_r = r
-                style = cell_style(r)
-                attr = f' style="{style}"' if style else ""
-                if index >= len(ts_list) - 1 and r:
-                    cells.append(
-                        '<td class="cell"></td>'
-                        f'<td{attr} class="cell">{float(r):.2f}</td>'
-                    )
-                else:
-                    cells.append(f'<td{attr} class="cell"></td>')
-
-    row = f'<tr><td class="label">{metric.label}</td>' + "".join(cells)
-    if metric.key.startswith("muscle_") and metric.key.endswith("_day"):
-        muscle_group = metric.key.removeprefix("muscle_").removesuffix("_day")
-        row += sport_viewer.get_subgroup_row(muscle_group)
-    row += "</tr>"
-
-    return row, last_r
 
 
 HOUR_TO_CALORIES = [
@@ -756,98 +599,507 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
         row += [pad] * (_CLI_COLS - len(row))
 
 
-def generate_section_html(
-    section: MetricsSection, i: int, sport_viewer: SportViewer
-) -> str:
-    """Generate HTML code of the section."""
-    card_parts: list[str] = []
-    card_parts.append('<div class="section">')
-    if section.display_settings.get("show_graphs", True):
-        card_parts.append(
-            f'<div style="display:flex;flex-wrap:wrap;gap:{_GAP}px;">'
-        )
-        card_parts += [
-            f"<div>"
-            f'<div class="card-label">{metric.label}</div>'
-            f'<div class="card-label">{metric.get_r():.2f}'
-            + (
-                f", {metric.today:.2f}"
-                if metric.display_settings.get("show_last_value", True)
-                else ""
-            )
-            + "</div>"
-            f"{metric.get_card(i)}</div>"
-            for metric in section.metrics
-        ]
-        card_parts.append("</div>")
+_TREND_DAYS: int = 90
+_HEATMAP_DAYS: int = 90
+_SPARKLINE_DAYS: int = 14
+_ATTENTION_THRESHOLD: float = 1.0
+_MAX_ATTENTION_ITEMS: int = 14
+_MAX_R: float = 3.0
 
-    if section.display_settings.get("show_hystogram", True):
-        rows: list[tuple[str, float | None]] = [
-            _table_row(m, sport_viewer) for m in section.metrics
+_SYSTEM_RED: tuple[int, int, int] = (255, 59, 48)
+_SYSTEM_ORANGE: tuple[int, int, int] = (255, 149, 0)
+_SYSTEM_YELLOW: tuple[int, int, int] = (255, 204, 0)
+_SYSTEM_LIME: tuple[int, int, int] = (164, 214, 76)
+_SYSTEM_GREEN: tuple[int, int, int] = (52, 199, 89)
+
+_DISCRETE_R: dict[str, float] = {_GREEN: 3.0, _ORANGE: 1.5, _RED: 0.0}
+
+DASHBOARD_CSS_PATH: Path = Path(__file__).parent / "dashboard.css"
+DASHBOARD_JS_PATH: Path = Path(__file__).parent / "dashboard.js"
+
+
+def _mix(
+    a: tuple[int, int, int], b: tuple[int, int, int], t: float
+) -> tuple[int, int, int]:
+    return (
+        round(a[0] + (b[0] - a[0]) * t),
+        round(a[1] + (b[1] - a[1]) * t),
+        round(a[2] + (b[2] - a[2]) * t),
+    )
+
+
+def r_color(r: float | None) -> str:
+    """Map a health score (0 to 3) to a palette color."""
+    if r is None or math.isnan(r):
+        return "var(--empty)"
+    r = max(0.0, min(_MAX_R, r))
+    if r < 1:
+        rgb = _mix(_SYSTEM_RED, _SYSTEM_ORANGE, r)
+    elif r < 2:  # noqa: PLR2004
+        rgb = _mix(_SYSTEM_ORANGE, _SYSTEM_YELLOW, r - 1)
+    else:
+        rgb = _mix(_SYSTEM_LIME, _SYSTEM_GREEN, r - 2)
+    return f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+
+
+def daily_r(metric: MetricData, days: int) -> list[float | None]:
+    """Health score of the metric for each of the last `days` days.
+
+    The last element is today. `None` means there is no data for the day.
+    """
+    all_values: list[float] = [*metric.values, metric.today]
+    count: int = len(all_values)
+    result: list[float | None] = []
+
+    if metric.discrete_thresholds is not None:
+        for i in range(days):
+            index = count - days + i
+            if index < 0:
+                result.append(None)
+            elif all_values[index] > 0:
+                result.append(_MAX_R)
+            else:
+                color = discrete_color(
+                    all_values[: index + 1], metric.discrete_thresholds
+                )
+                result.append(_DISCRETE_R.get(color))
+        return result
+
+    smoothed: list[float] = make_ema(all_values, metric.alpha)
+    series = metric.thresholds_series
+    for i in range(days):
+        index = count - days + i
+        if index < 0:
+            result.append(None)
+        elif smoothed[index] == 0.0:
+            result.append(0.0)
+        else:
+            thresholds = (
+                series[index]
+                if series and index < len(series)
+                else metric.thresholds
+            )
+            result.append(compute_r(smoothed[index], thresholds))
+    return result
+
+
+def _mean(values: list[float | None]) -> float | None:
+    present = [v for v in values if v is not None]
+    return sum(present) / len(present) if present else None
+
+
+def _format_number(value: float) -> str:
+    if value >= 100:  # noqa: PLR2004
+        return f"{value:,.0f}".replace(",", " ")
+    if value >= 10 or value == int(value):  # noqa: PLR2004
+        return f"{value:.0f}"
+    return f"{value:.2g}"
+
+
+def _today_thresholds(metric: MetricData) -> Thresholds:
+    """Return the thresholds the current day is scored against."""
+    index: int = len(metric.values)
+    series = metric.thresholds_series
+    return (
+        series[index] if series and index < len(series) else metric.thresholds
+    )
+
+
+def _today_html(metric: MetricData) -> str:
+    """Return today's value as `value/goal unit`."""
+    if not metric.display_settings.get("show_last_value", True):
+        return ""
+    goal: float | None = _today_thresholds(metric).goal
+    goal_text = f"/{_format_number(goal)}" if goal is not None else ""
+    unit = f" {escape(metric.unit)}" if metric.unit else ""
+    return (
+        f"{_format_number(metric.today)}"
+        f'<span class="goal">{goal_text}<small>{unit}</small></span>'
+    )
+
+
+def heatmap_svg(rs: list[float | None]) -> str:
+    """Return a one-row heatmap strip, one cell per day."""
+    rects = "".join(
+        f'<rect x="{i}" width="1.02" height="1" fill="{r_color(r)}"/>'
+        for i, r in enumerate(rs)
+    )
+    return (
+        f'<svg class="heat" viewBox="0 0 {len(rs)} 1"'
+        f' preserveAspectRatio="none">{rects}</svg>'
+    )
+
+
+def sparkline_svg(metric: MetricData, color: str) -> str:
+    """Return a small sparkline: daily bars, EMA line, and the goal line."""
+    all_values: list[float] = [*metric.values, metric.today]
+    smoothed: list[float] = make_ema(all_values, metric.alpha)
+    values = all_values[-_SPARKLINE_DAYS:]
+    smoothed = smoothed[-_SPARKLINE_DAYS:]
+    count = len(values)
+    if not count:
+        return ""
+
+    goals: list[float] = []
+    if metric.thresholds_series:
+        goals = make_ema(
+            [ts.goal or ts.soft_min or 0.0 for ts in metric.thresholds_series],
+            metric.alpha,
+        )[-_SPARKLINE_DAYS:]
+    elif metric.thresholds.goal is not None:
+        goals = [metric.thresholds.goal] * count
+
+    top = max([*values, *smoothed, *goals, 0.0]) * 1.08
+    if top <= 0:
+        return ""
+
+    width, height = 100.0, 24.0
+    step = width / count
+
+    def y(value: float) -> float:
+        return height - value / top * height
+
+    parts: list[str] = [
+        f'<svg class="spark" viewBox="0 0 {width:.0f} {height:.0f}"'
+        f' preserveAspectRatio="none">'
+    ]
+    for i, value in enumerate(values):
+        if value <= 0:
+            continue
+        opacity = 0.55 if i == count - 1 else 0.2
+        parts.append(
+            f'<rect x="{i * step + 0.3:.2f}" y="{y(value):.2f}"'
+            f' width="{step - 0.6:.2f}" height="{height - y(value):.2f}"'
+            f' fill="{color}" opacity="{opacity}"/>'
+        )
+    if goals:
+        points = " ".join(
+            f"{(i + 0.5) * step:.2f},{y(g):.2f}"
+            for i, g in enumerate(goals[-count:])
+        )
+        parts.append(
+            f'<polyline points="{points}" fill="none" stroke="var(--muted)"'
+            ' stroke-width="1" stroke-dasharray="2 2"'
+            ' vector-effect="non-scaling-stroke"/>'
+        )
+    points = " ".join(
+        f"{(i + 0.5) * step:.2f},{y(v):.2f}" for i, v in enumerate(smoothed)
+    )
+    parts.append(
+        f'<polyline points="{points}" fill="none" stroke="{color}"'
+        ' stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"'
+        ' vector-effect="non-scaling-stroke"/>'
+    )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+_ZONE_COLORS: dict[str, str] = {
+    _RED: r_color(0.0),
+    _ORANGE: r_color(1.0),
+    _GREEN: r_color(_MAX_R),
+}
+
+
+def bullet_svg(metric: MetricData) -> str:
+    """Return today's value as a bar over the metric's threshold zones.
+
+    Card-colored gaps separate the zones at hard and soft limits, and the
+    blue line marks the moving average the score is computed from.
+    """
+    all_values: list[float] = [*metric.values, metric.today]
+    average: float = make_ema(all_values, metric.alpha)[-1]
+    thresholds: Thresholds = _today_thresholds(metric)
+    limits: list[float] = [
+        value
+        for value in (
+            thresholds.hard_min,
+            thresholds.soft_min,
+            thresholds.soft_max,
+            thresholds.hard_max,
+        )
+        if value is not None
+    ]
+    goal: float | None = thresholds.goal
+
+    top: float = max([*limits, goal or 0.0, metric.today, average]) * 1.1
+    if top <= 0:
+        return ""
+
+    width, height = 100.0, 16.0
+
+    def x(value: float) -> float:
+        return max(0.0, min(value, top)) / top * width
+
+    parts: list[str] = [
+        f'<svg class="bullet" viewBox="0 0 {width:.0f} {height:.0f}"'
+        ' preserveAspectRatio="none">'
+        f"<title>Today {_format_number(metric.today)}"
+        f" · average {_format_number(average)}"
+        + (f" · goal {_format_number(goal)}" if goal is not None else "")
+        + (f" {escape(metric.unit)}" if metric.unit else "")
+        + "</title>"
+    ]
+
+    # Zones between consecutive limits, colored like the score they give.
+    edges: list[float] = sorted({0.0, top, *limits})
+    for start, end in itertools.pairwise(edges):
+        color = metric_color((start + end) / 2, thresholds)
+        fill = _ZONE_COLORS.get(color, "var(--empty)")
+        parts.append(
+            f'<rect x="{x(start):.2f}" y="3" width="{x(end) - x(start):.2f}"'
+            f' height="10" fill="{fill}" opacity="0.22"/>'
+        )
+
+    if metric.today > 0:
+        parts.append(
+            f'<rect x="0" y="6" width="{x(metric.today):.2f}" height="4"'
+            ' fill="var(--text)" opacity="0.8"/>'
+        )
+
+    def line(value: float, y1: float, y2: float, stroke: str, w: float) -> str:
+        return (
+            f'<line x1="{x(value):.2f}" x2="{x(value):.2f}" y1="{y1}"'
+            f' y2="{y2}" stroke="{stroke}" stroke-width="{w}"'
+            ' vector-effect="non-scaling-stroke"/>'
+        )
+
+    parts += [line(v, 3, 13, "var(--card)", 1) for v in limits]
+    parts.append(line(average, 0, 16, "var(--link)", 2))
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _ring_svg(score: float | None) -> str:
+    radius = 20.0
+    circumference = 2 * math.pi * radius
+    fraction = 0.0 if score is None else max(0.0, min(1.0, score / _MAX_R))
+    text = "–" if score is None else f"{score:.1f}"
+    return (
+        '<svg width="48" height="48" viewBox="0 0 48 48">'
+        f'<circle cx="24" cy="24" r="{radius}" fill="none"'
+        ' stroke="var(--empty)" stroke-width="5"/>'
+        f'<circle cx="24" cy="24" r="{radius}" fill="none"'
+        f' stroke="{r_color(score)}" stroke-width="5" stroke-linecap="round"'
+        f' stroke-dasharray="{fraction * circumference:.2f}'
+        f' {circumference:.2f}" transform="rotate(-90 24 24)"/>'
+        '<text x="24" y="28.5" text-anchor="middle" font-size="13"'
+        ' font-weight="600" fill="currentColor"'
+        f' class="num">{text}</text></svg>'
+    )
+
+
+def _trend_svg(trend: list[float | None], color: str) -> str:
+    """Return the section's average-score trend with r = 1 and r = 2 guides."""
+    width, height = 100.0, 30.0
+    step = width / max(1, len(trend) - 1)
+
+    def y(r: float) -> float:
+        return height - min(_MAX_R, r) / _MAX_R * height
+
+    path: list[str] = []
+    pen_down = False
+    for i, r in enumerate(trend):
+        if r is None:
+            pen_down = False
+            continue
+        path.append(f"{'L' if pen_down else 'M'}{i * step:.2f},{y(r):.2f}")
+        pen_down = True
+    guides = "".join(
+        f'<line x1="0" x2="{width:.0f}" y1="{y(level):.2f}" y2="{y(level):.2f}"'
+        ' stroke="var(--sep)" stroke-width="1"'
+        ' vector-effect="non-scaling-stroke"/>'
+        for level in (1.0, 2.0)
+    )
+    return (
+        f'<svg class="trend" viewBox="0 0 {width:.0f} {height:.0f}"'
+        f' preserveAspectRatio="none">{guides}'
+        f'<path d="{" ".join(path)}" fill="none" stroke="{color}"'
+        ' stroke-width="1.75" stroke-linejoin="round"'
+        ' vector-effect="non-scaling-stroke"/></svg>'
+    )
+
+
+def _exercises_html(sport_viewer: SportViewer, group: str) -> str:
+    lines: list[str] = []
+    for place in sport_viewer.places:
+        names = sport_viewer.by_group[group][place.id]
+        if not names:
+            continue
+        links = ", ".join(
+            f'<a href="#ex-{sport_viewer.name_to_command[name]}"'
+            f' style="opacity:{max(0.4, ratio):.2f}">{escape(name)}</a>'
+            for name, ratio in sorted(names.items(), key=lambda x: -x[1])
+        )
+        place_name = escape(str(place.name or place.id))
+        lines.append(
+            f'<div><span class="place">{place_name}</span>{links}</div>'
+        )
+    if not lines:
+        return ""
+    return f'<div class="exercises">{"".join(lines)}</div>'
+
+
+def _section_html(
+    section: MetricsSection,
+    rs_by_metric: dict[str, list[float | None]],
+    score: float | None,
+    sport_viewer: SportViewer,
+) -> str:
+    show_graphs = bool(section.display_settings.get("show_graphs", True))
+    show_heatmap = bool(section.display_settings.get("show_hystogram", True))
+
+    columns: list[str] = ["minmax(96px, 150px)"]
+    if show_graphs:
+        columns.append("84px")
+    if show_heatmap:
+        columns.append("1fr")
+    columns += ["minmax(84px, 120px)", "32px", "104px"]
+    cols = " ".join(columns)
+
+    end: datetime = datetime.now().astimezone() - timedelta(hours=DAY_THRESHOLD)
+    start: datetime = end - timedelta(days=_HEATMAP_DAYS - 1)
+    axis: list[str] = ["<span></span>"]
+    if show_graphs:
+        axis.append(f"<span>{_SPARKLINE_DAYS} days</span>")
+    if show_heatmap:
+        axis.append(
+            f'<span class="span"><span>{start:%b %-d}</span>'
+            f"<span>{end:%b %-d}</span></span>"
+        )
+    axis += [
+        '<span>Today <span class="avg">· avg</span></span>',
+        '<span class="r">Score</span>',
+        '<span class="today">Value</span>',
+    ]
+
+    def current(metric: MetricData) -> float:
+        value = rs_by_metric[metric.key][-1]
+        return value if value is not None else _MAX_R
+
+    rows: list[str] = []
+    for metric in sorted(section.metrics, key=current):
+        rs = rs_by_metric[metric.key]
+        r = rs[-1]
+        color = r_color(r)
+        cells: list[str] = [
+            f'<span class="label" title="{escape(metric.action or "")}">'
+            f'<i style="background:{color}"></i>{escape(metric.label)}</span>'
         ]
-        table_body = "".join(
-            x for x, _ in sorted(rows, key=lambda z: z[1] or 0.0)
+        if show_graphs:
+            cells.append(sparkline_svg(metric, color))
+        if show_heatmap:
+            cells.append(heatmap_svg(rs))
+        cells.append(bullet_svg(metric))
+        cells.append(
+            f'<span class="r num">{"" if r is None else f"{r:.2f}"}</span>'
         )
-        card_parts.append(
-            f'<table class="hystogram">\n'
-            f"<tbody>{table_body}</tbody>\n"
-            "</table>\n"
-        )
-    card_parts.append("</div>")
-    return "".join(card_parts)
+        cells.append(f'<span class="today num">{_today_html(metric)}</span>')
+        row = "".join(cells)
+
+        exercises = ""
+        if metric.key.startswith("muscle_") and metric.key.endswith("_day"):
+            group = metric.key.removeprefix("muscle_").removesuffix("_day")
+            exercises = _exercises_html(sport_viewer, group)
+        if exercises:
+            rows.append(
+                f'<details class="metric"><summary class="row">{row}</summary>'
+                f"{exercises}</details>"
+            )
+        else:
+            rows.append(f'<div class="row">{row}</div>')
+
+    score_text = "" if score is None else f"{score:.2f}"
+    return (
+        f'<section class="card section" style="--cols:{cols}">'
+        f"<h2>{escape(section.label)}"
+        f'<span class="score num" style="color:{r_color(score)}">'
+        f"{score_text}</span></h2>"
+        f'<div class="row axis">{"".join(axis)}</div>'
+        f"{''.join(rows)}</section>"
+    )
+
+
+def _reference_html(title: str, content: str, *, open_: bool = False) -> str:
+    return (
+        f'<details class="card reference"{" open" if open_ else ""}>'
+        f"<summary>{escape(title)}</summary>"
+        f'<div class="scroll">{content}</div></details>'
+    )
 
 
 def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
-    """Generate a static HTML page with inline SVG and 14-day metrics table."""
-
+    """Generate a self-contained minimalist HTML dashboard."""
     data: DashboardData = DashboardData(timeline, settings)
     sport_viewer: SportViewer = SportViewer(timeline)
     food_viewer: FoodViewer = FoodViewer(timeline)
 
-    sections: dict[str, str] = {}
-    for i, section in enumerate(data.metrics.values()):
-        sections[section.label] = generate_section_html(
-            section, i, sport_viewer
+    days: int = max(_HEATMAP_DAYS, _TREND_DAYS)
+    rs_by_metric: dict[str, list[float | None]] = {
+        metric.key: daily_r(metric, days) for metric in data.get_metrics()
+    }
+
+    tiles: list[str] = []
+    sections: list[str] = []
+    attention: list[tuple[float, MetricData]] = []
+
+    for section in data.metrics.values():
+        trend: list[float | None] = [
+            _mean([rs_by_metric[m.key][i] for m in section.metrics])
+            for i in range(days - _TREND_DAYS, days)
+        ]
+        score: float | None = trend[-1]
+        color = r_color(score)
+        tiles.append(
+            f'<div class="card tile">{_ring_svg(score)}<div>'
+            f'<div class="name"><i style="background:{color}"></i>'
+            f"{escape(section.label)}</div>"
+            f"{_trend_svg(trend, color)}</div></div>"
+        )
+        section_rs = {
+            m.key: rs_by_metric[m.key][-_HEATMAP_DAYS:] for m in section.metrics
+        }
+        sections.append(_section_html(section, section_rs, score, sport_viewer))
+        for metric in section.metrics:
+            r = rs_by_metric[metric.key][-1]
+            if r is not None and r < _ATTENTION_THRESHOLD and metric.action:
+                attention.append((r, metric))
+
+    attention_html: str = ""
+    if attention:
+        chips = "".join(
+            f'<span class="chip"><i style="width:8px;height:8px;'
+            f'border-radius:50%;background:{r_color(r)}"></i>'
+            f"{escape(metric.action)}</span>"
+            for r, metric in sorted(attention, key=lambda x: x[0])[
+                :_MAX_ATTENTION_ITEMS
+            ]
+        )
+        attention_html = (
+            '<div class="card attention">'
+            f'<span class="title">Needs attention</span>{chips}</div>'
         )
 
-    svg_cards = f"""
-    <table>
-        <tr>
-            <td>{sections["Nutrition"]}</td>
-            <td>
-                {sections["Intellectual"]}
-                {sections["Main"]}
-            </td>
-        </tr>
-        <tr>
-            <td>{sections["Fitness"]}</td>
-            <td>
-                {sections["Social"]}
-            </td>
-        </tr>
-    </table>
-    """
-
-    try:
-        trends_html = (
-            '<div style="margin:16px 0;">'
-            + _section_trends_svg(data)
-            + "</div>"
+    css: str = DASHBOARD_CSS_PATH.read_text(encoding="utf-8")
+    script: str = DASHBOARD_JS_PATH.read_text(encoding="utf-8")
+    references: str = (
+        _reference_html(
+            "Exercises by muscle group",
+            sport_viewer.get_html_exercises_by_subgroup(),
         )
-    except ImportError:
-        trends_html = ""
+        + _reference_html("Exercises", sport_viewer.get_html_exercises())
+        + _reference_html("Food", food_viewer.get_html_food())
+    )
 
     return (
-        (
-            "<!DOCTYPE html>\n<html>\n<head>\n"
-            '<meta charset="utf-8">\n<title>Dashboard</title>\n'
-            '<link rel="stylesheet" href="dashboard.css">\n</head>\n'
-            "<body>\n"
-            f"{trends_html}\n"
-            f"{svg_cards}\n"
-        )
-        + sport_viewer.get_html_exercises()
-        + sport_viewer.get_html_exercises_by_subgroup()
-        + food_viewer.get_html_food()
-        + "</body>\n</html>"
+        '<!DOCTYPE html>\n<html lang="en">\n<head>\n'
+        '<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        "<title>Dashboard</title>\n"
+        f"<style>\n{css}</style>\n</head>\n<body>\n<main>\n"
+        f'<div class="overview">{"".join(tiles)}</div>\n'
+        f"{attention_html}\n"
+        f'<div class="sections">{"".join(sections)}</div>\n'
+        f"{references}\n"
+        f"</main>\n<script>\n{script}</script>\n</body>\n</html>"
     )
