@@ -331,6 +331,10 @@ class Timedelta:
         """Get string representation of the time delta."""
         return format_delta(self.delta)
 
+    def to_command(self) -> str:
+        """Get string representation of the time delta."""
+        return format_delta(self.delta)
+
 
 class Time:
     """Point in time or time span."""

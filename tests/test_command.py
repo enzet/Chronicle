@@ -229,7 +229,7 @@ def test_dump_command() -> None:
         "",
         "2000-01-01",
         "",
-        "13:00 read @idiot 10.0/12.0%",
+        "read @idiot 10.0/12.0%",
     ]
     parser: CommandParser = CommandParser()
     parser.parse_commands(commands)

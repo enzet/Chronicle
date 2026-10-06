@@ -373,7 +373,7 @@ class Arguments:
     def to_command(self, event: Event) -> str:
         """Get command representation of event."""
 
-        parts: list[str] = [event.time.to_pseudo_edtf_time(), self.prefixes[0]]
+        parts: list[str] = [self.prefixes[0]]
         for argument in self.arguments:
             if not hasattr(event, argument.key):
                 logger.error("No %s of %s.", argument.key, event)
