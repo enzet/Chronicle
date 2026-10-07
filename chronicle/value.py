@@ -849,6 +849,24 @@ class Volume(Value):
                     if self.value
                     else f"{self.from_}/{self.to_}%"
                 )
+            case "screens":
+                return (
+                    f"{self.value}scr"
+                    if self.value
+                    else f"{self.from_}/{self.to_}scr"
+                )
+            case "slides":
+                return (
+                    f"{self.value}sl"
+                    if self.value
+                    else f"{self.from_}/{self.to_}sl"
+                )
+            case "four_inches_pages":
+                return (
+                    f"{self.value}fip"
+                    if self.value
+                    else f"{self.from_}/{self.to_}fip"
+                )
         if not self.of:
             message: str = "`of` should be set for custom measure."
             raise ChronicleValueError(message, self)
