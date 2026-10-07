@@ -207,6 +207,23 @@ class HighPlankEvent(SportEvent):
 
 
 @dataclass
+class SidePlankEvent(SportEvent):
+    """Event representing side plank."""
+
+    muscle_groups: ClassVar[dict[str, float]] = {
+        "core/obliques": 0.45,
+        "core/stabilizers": 0.25,
+        "legs/glutes": 0.15,
+        "shoulders/side": 0.1,
+        "core/abs": 0.05,
+    }
+
+    arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
+        ["side_plank"], "side_plank"
+    )
+
+
+@dataclass
 class HighKneeEvent(SportEvent):
     """Event representing high knees."""
 
