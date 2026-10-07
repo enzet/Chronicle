@@ -7,7 +7,6 @@ sparkline, a daily heatmap strip ending with the current score, and today's
 value.
 """
 
-import itertools
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -709,15 +708,16 @@ def _today_thresholds(metric: MetricData) -> Thresholds:
 
 
 def _today_html(metric: MetricData) -> str:
-    """Return today's value as `value/goal unit`."""
+    """Return today's value as `value unit` with `value/goal unit` tooltip."""
     if not metric.display_settings.get("show_last_value", True):
         return ""
+    value: str = _format_number(metric.today)
     goal: float | None = _today_thresholds(metric).goal
     goal_text = f"/{_format_number(goal)}" if goal is not None else ""
     unit = f" {escape(metric.unit)}" if metric.unit else ""
     return (
-        f"{_format_number(metric.today)}"
-        f'<span class="goal">{goal_text}<small>{unit}</small></span>'
+        f'<span title="{value}{goal_text}{unit}">'
+        f"{value}<small>{unit}</small></span>"
     )
 
 
@@ -807,18 +807,13 @@ def sparkline_svg(metric: MetricData, color: str) -> str:
     return "".join(parts)
 
 
-_ZONE_COLORS: dict[str, str] = {
-    _RED: r_color(0.0),
-    _ORANGE: r_color(1.0),
-    _GREEN: r_color(_MAX_R),
-}
+def bullet_html(metric: MetricData) -> str:
+    """Return two stacked bars on a shared scale over threshold delimiters.
 
-
-def bullet_svg(metric: MetricData) -> str:
-    """Return today's value as a bar over the metric's threshold zones.
-
-    Card-colored gaps separate the zones at hard and soft limits, and the
-    blue line marks the moving average the score is computed from.
+    The top bar is the moving average the score is computed from
+    (half-transparent), the bottom one is today's value. Every bar has the
+    color of the score its value gives. Thin full-height lines mark hard and
+    soft limits.
     """
     all_values: list[float] = [*metric.values, metric.today]
     average: float = make_ema(all_values, metric.alpha)[-1]
@@ -839,48 +834,34 @@ def bullet_svg(metric: MetricData) -> str:
     if top <= 0:
         return ""
 
-    width, height = 100.0, 16.0
-
     def x(value: float) -> float:
-        return max(0.0, min(value, top)) / top * width
+        """Return the position of the value in percent of the width."""
+        return max(0.0, min(value, top)) / top * 100
 
-    parts: list[str] = [
-        f'<svg class="bullet" viewBox="0 0 {width:.0f} {height:.0f}"'
-        ' preserveAspectRatio="none">'
-        f"<title>Today {_format_number(metric.today)}"
+    def bar(value: float, opacity: float) -> str:
+        fill = (
+            r_color(compute_r(value, thresholds)) if limits else "var(--text)"
+        )
+        return (
+            f'<span class="bar" style="width:{x(value):.2f}%;'
+            f'background:{fill};opacity:{opacity}"></span>'
+        )
+
+    delimiters: str = "".join(
+        f'<span class="limit" style="left:{x(v):.2f}%"></span>'
+        for v in sorted(set(limits))
+    )
+
+    title = (
+        f"Today {_format_number(metric.today)}"
         f" · average {_format_number(average)}"
         + (f" · goal {_format_number(goal)}" if goal is not None else "")
         + (f" {escape(metric.unit)}" if metric.unit else "")
-        + "</title>"
-    ]
-
-    # Zones between consecutive limits, colored like the score they give.
-    edges: list[float] = sorted({0.0, top, *limits})
-    for start, end in itertools.pairwise(edges):
-        color = metric_color((start + end) / 2, thresholds)
-        fill = _ZONE_COLORS.get(color, "var(--empty)")
-        parts.append(
-            f'<rect x="{x(start):.2f}" y="3" width="{x(end) - x(start):.2f}"'
-            f' height="10" fill="{fill}" opacity="0.22"/>'
-        )
-
-    if metric.today > 0:
-        parts.append(
-            f'<rect x="0" y="6" width="{x(metric.today):.2f}" height="4"'
-            ' fill="var(--text)" opacity="0.8"/>'
-        )
-
-    def line(value: float, y1: float, y2: float, stroke: str, w: float) -> str:
-        return (
-            f'<line x1="{x(value):.2f}" x2="{x(value):.2f}" y1="{y1}"'
-            f' y2="{y2}" stroke="{stroke}" stroke-width="{w}"'
-            ' vector-effect="non-scaling-stroke"/>'
-        )
-
-    parts += [line(v, 3, 13, "var(--card)", 1) for v in limits]
-    parts.append(line(average, 0, 16, "var(--link)", 2))
-    parts.append("</svg>")
-    return "".join(parts)
+    )
+    return (
+        f'<span class="bullet" title="{title}">'
+        f"{bar(average, 0.5)}{bar(metric.today, 1.0)}{delimiters}</span>"
+    )
 
 
 def _ring_svg(score: float | None) -> str:
@@ -962,15 +943,15 @@ def _section_html(
     show_graphs = bool(section.display_settings.get("show_graphs", True))
     show_heatmap = bool(section.display_settings.get("show_hystogram", True))
 
-    columns: list[str] = ["minmax(96px, 150px)"]
+    columns: list[str] = ["minmax(66px, 120px)"]
     if show_graphs:
         columns.append("84px")
     if show_heatmap:
         columns.append("1fr")
-    columns.append("minmax(84px, 120px)")
+    columns.append("minmax(44px, 80px)")
     if not show_heatmap:
         columns.append("32px")
-    columns.append("104px")
+    columns.append("50px")
     cols = " ".join(columns)
 
     end: datetime = datetime.now().astimezone() - timedelta(hours=DAY_THRESHOLD)
@@ -983,7 +964,7 @@ def _section_html(
             f'<span class="span"><span>{start:%b %-d}</span>'
             f"<span>{end:%b %-d}</span></span>"
         )
-    axis.append('<span>Today <span class="avg">· avg</span></span>')
+    axis.append("<span>Avg · today</span>")
     if not show_heatmap:
         axis.append('<span class="r">Score</span>')
     axis.append('<span class="today">Value</span>')
@@ -1005,7 +986,7 @@ def _section_html(
             cells.append(sparkline_svg(metric, color))
         if show_heatmap:
             cells.append(heatmap_html(rs))
-        cells.append(bullet_svg(metric))
+        cells.append(bullet_html(metric))
         if not show_heatmap:
             cells.append(f'<span class="r num">{_score_text(r)}</span>')
         cells.append(f'<span class="today num">{_today_html(metric)}</span>')
@@ -1117,3 +1098,218 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
         f"{references}\n"
         f"</main>\n<script>\n{script}</script>\n</body>\n</html>"
     )
+
+
+_STATUS_WORDS: list[tuple[float, str]] = [(1.0, "bad"), (2.0, "warning")]
+
+
+def _plain_number(value: float | None) -> str:
+    """Format a number for plain text: no thousands separators or exponents."""
+    if value is None:
+        return ""
+    if abs(value) >= 100:  # noqa: PLR2004
+        return f"{value:.0f}"
+    if abs(value) < 0.001:  # noqa: PLR2004
+        return "0"
+    return f"{value:.3g}"
+
+
+def _plain_score(r: float | None) -> str:
+    return "" if r is None else f"{r:.2f}"
+
+
+def _status(r: float | None) -> str:
+    if r is None:
+        return "no data"
+    for limit, word in _STATUS_WORDS:
+        if r < limit:
+            return word
+    return "good"
+
+
+def _days_since_nonzero(metric: MetricData) -> str:
+    all_values: list[float] = [*metric.values, metric.today]
+    for days_ago, value in enumerate(reversed(all_values)):
+        if value > 0:
+            return "today" if days_ago == 0 else f"{days_ago} d ago"
+    return "never"
+
+
+def _markdown_table(header: list[str], rows: list[list[str]]) -> str:
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "|" + "|".join("---" for _ in header) + "|",
+    ]
+    lines += ["| " + " | ".join(row) + " |" for row in rows]
+    return "\n".join(lines)
+
+
+def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
+    """Generate the dashboard as Markdown for reading by LLMs."""
+    data: DashboardData = DashboardData(timeline, settings)
+    sport_viewer: SportViewer = SportViewer(timeline)
+
+    now: datetime = datetime.fromisoformat(data.timestamp)
+    day: datetime = now - timedelta(hours=DAY_THRESHOLD)
+    days: int = 31
+    rs_by_metric: dict[str, list[float | None]] = {
+        metric.key: daily_r(metric, days) for metric in data.get_metrics()
+    }
+
+    lines: list[str] = [
+        f"# Personal dashboard, {day:%Y-%m-%d}",
+        "",
+        f"Generated {now:%Y-%m-%d %H:%M}. A day starts at"
+        f" {DAY_THRESHOLD:02d}:00, so today's values may be incomplete.",
+        "",
+        "## How to read",
+        "",
+        "- **Today**: value logged so far today.",
+        "- **Average**: exponential moving average of daily values. **Window**"
+        " is the number of days it effectively covers, 1 / (1 − α).",
+        "- **Hard min / soft min / goal / soft max / hard max**: thresholds."
+        " Empty means not set.",
+        "- **Score** (0–3) compares the average with the thresholds: below 1"
+        " is outside the hard limits (bad), 1–2 is between hard and soft"
+        " limits (warning), 2–3 is within the soft limits (good), 3 is at the"
+        " goal or better.",
+        "- **7 d ago / 30 d ago**: the score back then, to show the trend.",
+        "- **Last**: when the value was last nonzero.",
+        "- Unit `days`: daily value is the number of times it was done that"
+        " day, so the average is how often it is done (0.5 = every second"
+        " day).",
+        "",
+    ]
+    profile = [
+        f"{key}: {settings.get(key)}"
+        for key in ("sex", "age", "height")
+        if settings.get(key) is not None
+    ]
+    if profile:
+        lines += [f"Profile: {', '.join(profile)} (height in cm).", ""]
+
+    lines += ["## Sections", ""]
+    section_rows: list[list[str]] = []
+    attention: list[tuple[float, MetricData]] = []
+    for section in data.metrics.values():
+        score, week, month = (
+            _mean([rs_by_metric[m.key][i] for m in section.metrics])
+            for i in (-1, -8, -31)
+        )
+        section_rows.append(
+            [
+                section.label,
+                _plain_score(score),
+                _status(score),
+                _plain_score(week),
+                _plain_score(month),
+            ]
+        )
+        for metric in section.metrics:
+            r = rs_by_metric[metric.key][-1]
+            if r is not None and r < _ATTENTION_THRESHOLD and metric.action:
+                attention.append((r, metric))
+    lines += [
+        _markdown_table(
+            ["Section", "Score", "Status", "7 d ago", "30 d ago"], section_rows
+        ),
+        "",
+    ]
+
+    if attention:
+        lines += ["## Needs attention (score below 1)", ""]
+        lines += [
+            f"- {metric.action} ({metric.label}, score {r:.2f})"
+            for r, metric in sorted(attention, key=lambda x: x[0])
+        ]
+        lines.append("")
+
+    header = [
+        "Metric",
+        "Action",
+        "Unit",
+        "Today",
+        "Average",
+        "Window",
+        "Hard min",
+        "Soft min",
+        "Goal",
+        "Soft max",
+        "Hard max",
+        "Score",
+        "Status",
+        "7 d ago",
+        "30 d ago",
+        "Last",
+    ]
+    for section in data.metrics.values():
+        rows: list[list[str]] = []
+
+        def current(metric: MetricData) -> float:
+            value = rs_by_metric[metric.key][-1]
+            return value if value is not None else _MAX_R
+
+        for metric in sorted(section.metrics, key=current):
+            rs = rs_by_metric[metric.key]
+            thresholds = _today_thresholds(metric)
+            average = make_ema([*metric.values, metric.today], metric.alpha)[-1]
+            window = round(1 / (1 - metric.alpha)) if metric.alpha < 1 else ""
+            rows.append(
+                [
+                    metric.label,
+                    metric.action or "",
+                    metric.unit,
+                    _plain_number(metric.today),
+                    _plain_number(average),
+                    str(window),
+                    _plain_number(thresholds.hard_min),
+                    _plain_number(thresholds.soft_min),
+                    _plain_number(thresholds.goal),
+                    _plain_number(thresholds.soft_max),
+                    _plain_number(thresholds.hard_max),
+                    _plain_score(rs[-1]),
+                    _status(rs[-1]),
+                    _plain_score(rs[-8]),
+                    _plain_score(rs[-31]),
+                    _days_since_nonzero(metric),
+                ]
+            )
+        lines += [f"## {section.label}", "", _markdown_table(header, rows), ""]
+
+    groups: list[str] = [
+        metric.key.removeprefix("muscle_").removesuffix("_day")
+        for metric in data.get_metrics()
+        if metric.key.startswith("muscle_") and metric.key.endswith("_day")
+    ]
+    if groups and sport_viewer.places:
+        lines += [
+            "## Exercises by muscle group",
+            "",
+            "Exercises available at each place, with the share of the"
+            " exercise that works the group.",
+            "",
+        ]
+        places = sport_viewer.places
+        exercise_rows: list[list[str]] = []
+        for group in groups:
+            cells = [group]
+            for place in places:
+                names = sport_viewer.by_group[group][place.id]
+                cells.append(
+                    ", ".join(
+                        f"{name} ({ratio:.1f})"
+                        for name, ratio in sorted(
+                            names.items(), key=lambda x: -x[1]
+                        )
+                    )
+                )
+            exercise_rows.append(cells)
+        lines += [
+            _markdown_table(
+                ["Muscle group", *(p.id for p in places)],
+                exercise_rows,
+            ),
+            "",
+        ]
+
+    return "\n".join(lines)
