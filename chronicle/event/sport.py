@@ -174,22 +174,6 @@ class KickScooterEvent(SportEvent):
 
 
 @dataclass
-class PlankEvent(SportEvent):
-    """Event representing planking."""
-
-    muscle_groups: ClassVar[dict[str, float]] = {
-        "core/abs": 0.4,
-        "core/stabilizers": 0.3,
-        "shoulders/front": 0.2,
-        "arms/forearms": 0.1,
-    }
-
-    arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
-        ["plank"], "plank"
-    )
-
-
-@dataclass
 class HighPlankEvent(SportEvent):
     """Event representing high plank."""
 
@@ -203,39 +187,6 @@ class HighPlankEvent(SportEvent):
 
     arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
         ["high_plank"], "high_plank"
-    )
-
-
-@dataclass
-class SidePlankEvent(SportEvent):
-    """Event representing side plank."""
-
-    muscle_groups: ClassVar[dict[str, float]] = {
-        "core/obliques": 0.45,
-        "core/stabilizers": 0.25,
-        "legs/glutes": 0.15,
-        "shoulders/side": 0.1,
-        "core/abs": 0.05,
-    }
-
-    arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
-        ["side_plank"], "side_plank"
-    )
-
-
-@dataclass
-class HighKneeEvent(SportEvent):
-    """Event representing high knees."""
-
-    muscle_groups: ClassVar[dict[str, float]] = {
-        "legs/quads": 0.35,
-        "core/abs": 0.25,
-        "legs/glutes": 0.2,
-        "calves": 0.2,
-    }
-
-    arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
-        ["high_knee"], "high_knee"
     )
 
 
@@ -414,6 +365,58 @@ class StumpRemovalEvent(HeavyLabourEvent):
     arguments: ClassVar[Arguments] = HeavyLabourEvent.arguments.replace(
         ["stump_removal"], "stump_removal"
     )
+
+
+@dataclass
+class PlankEvent(
+    ExerciseEvent,
+    command="plank",
+    muscle_groups={
+        "core/abs": 0.4,
+        "core/stabilizers": 0.3,
+        "shoulders/front": 0.2,
+        "arms/forearms": 0.1,
+    },
+    kcal_per_rep=0.07,  # Per second of hold.
+):
+    """Event representing planking.
+
+    Sets are hold durations in seconds.
+    """
+
+
+@dataclass
+class SidePlankEvent(
+    ExerciseEvent,
+    command="side_plank",
+    muscle_groups={
+        "core/obliques": 0.45,
+        "core/stabilizers": 0.25,
+        "legs/glutes": 0.15,
+        "shoulders/side": 0.1,
+        "core/abs": 0.05,
+    },
+    kcal_per_rep=0.05,  # Per second of hold.
+):
+    """Event representing side plank.
+
+    Sets are hold durations in seconds.
+    """
+
+
+@dataclass
+class HighKneeEvent(
+    ExerciseEvent,
+    command="high_knee",
+    muscle_groups={
+        "legs/quads": 0.35,
+        "core/abs": 0.25,
+        "legs/glutes": 0.2,
+        "calves": 0.2,
+    },
+    kcal_per_rep=0.1,
+):
+    """Event representing high knees."""
 
 
 @dataclass
