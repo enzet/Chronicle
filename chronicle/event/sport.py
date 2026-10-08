@@ -949,3 +949,458 @@ class HipAbductionEvent(
     kcal_per_kg_rep=0.037,  # ROM ~0.3 m
 ):
     """Event representing hip abduction machine exercise."""
+
+
+@dataclass
+class GluteBridgeEvent(
+    ExerciseEvent,
+    command="glute_bridge",
+    muscle_groups={
+        "legs/glutes": 0.6,
+        "legs/hamstrings": 0.25,
+        "core/extension": 0.15,
+    },
+    kcal_per_kg_rep=0.031,  # ROM ~0.25 m
+):
+    """Event representing glute bridge (hip raise lying on the back)."""
+
+    bodyweight_fraction: ClassVar[float | None] = 0.6
+
+
+@dataclass
+class PallofPressEvent(
+    ExerciseEvent,
+    command="pallof_press",
+    muscle_groups={
+        "core/obliques": 0.5,
+        "core/stabilizers": 0.35,
+        "core/abs": 0.15,
+    },
+    equipment={"cable_machine"},
+    kcal_per_rep=0.05,
+):
+    """Event representing Pallof press (anti-rotation cable press)."""
+
+
+@dataclass
+class ProneTRaiseEvent(
+    ExerciseEvent,
+    command="prone_t_raise",
+    muscle_groups={"back/horizontal": 0.5, "shoulders/rear": 0.5},
+    kcal_per_rep=0.03,
+):
+    """Event representing prone T raise (arms raised sideways lying face down).
+
+    Works the middle trapezius, rhomboids, and rear deltoids.
+    """
+
+
+@dataclass
+class ProneYRaiseEvent(
+    ExerciseEvent,
+    command="prone_y_raise",
+    muscle_groups={
+        "back/horizontal": 0.5,
+        "shoulders/rear": 0.3,
+        "shoulders/side": 0.2,
+    },
+    kcal_per_rep=0.03,
+):
+    """Event representing prone Y raise (arms raised in a Y lying face down).
+
+    Works the lower trapezius, rear and side deltoids.
+    """
+
+
+@dataclass
+class AbWheelRolloutEvent(
+    ExerciseEvent,
+    command="ab_wheel_rollout",
+    muscle_groups={
+        "core/abs": 0.6,
+        "core/stabilizers": 0.25,
+        "back/vertical": 0.15,
+    },
+    equipment={"ab_wheel"},
+    kcal_per_rep=0.15,
+):
+    """Event representing ab wheel rollouts."""
+
+
+@dataclass
+class AssistedPullUpEvent(
+    ExerciseEvent,
+    command="assisted_pull_up",
+    muscle_groups={"back/vertical": 0.7, "arms/biceps": 0.3},
+    equipment={"assisted_pull_up_machine"},
+    kcal_per_kg_rep=0.061,  # ROM ~0.5 m
+):
+    """Event representing assisted pull-ups on a counterweight machine.
+
+    Weights are the effective load: body weight minus the assistance.
+    """
+
+
+@dataclass
+class BarbellBackSquatEvent(
+    ExerciseEvent,
+    command="barbell_back_squat",
+    muscle_groups={
+        "legs/quads": 0.55,
+        "legs/glutes": 0.3,
+        "core/extension": 0.15,
+    },
+    equipment={"barbell", "squat_rack"},
+    kcal_per_kg_rep=0.061,  # ROM ~0.5 m
+):
+    """Event representing barbell back squats."""
+
+    bodyweight_fraction: ClassVar[float | None] = 0.75
+
+
+@dataclass
+class BarbellBentOverRowEvent(
+    ExerciseEvent,
+    command="barbell_bent_over_row",
+    muscle_groups={
+        "back/horizontal": 0.55,
+        "arms/biceps": 0.2,
+        "core/extension": 0.15,
+        "shoulders/rear": 0.1,
+    },
+    equipment={"barbell"},
+    kcal_per_kg_rep=0.049,  # ROM ~0.4 m
+):
+    """Event representing barbell bent-over rows."""
+
+
+@dataclass
+class BoxJumpsEvent(
+    ExerciseEvent,
+    command="box_jumps",
+    muscle_groups={"legs/quads": 0.5, "legs/glutes": 0.3, "calves": 0.2},
+    equipment={"box"},
+    kcal_per_kg_rep=0.061,  # ROM ~0.5 m
+):
+    """Event representing box jumps."""
+
+    bodyweight_fraction: ClassVar[float | None] = 1.0
+
+
+@dataclass
+class CableLateralRaiseEvent(
+    ExerciseEvent,
+    command="cable_lateral_raise",
+    muscle_groups={"shoulders/side": 1.0},
+    equipment={"cable_machine"},
+    kcal_per_kg_rep=0.084,  # ROM ~0.55 m arc, 20% efficiency (isolation)
+):
+    """Event representing one-arm cable lateral raises."""
+
+
+@dataclass
+class CablePullThroughEvent(
+    ExerciseEvent,
+    command="cable_pull_through",
+    muscle_groups={
+        "legs/glutes": 0.6,
+        "legs/hamstrings": 0.3,
+        "core/extension": 0.1,
+    },
+    equipment={"cable_machine"},
+    kcal_per_kg_rep=0.061,  # ROM ~0.5 m
+):
+    """Event representing cable pull-throughs."""
+
+
+@dataclass
+class CableWoodchopperEvent(
+    ExerciseEvent,
+    command="cable_woodchopper",
+    muscle_groups={
+        "core/obliques": 0.6,
+        "core/abs": 0.2,
+        "core/stabilizers": 0.2,
+    },
+    equipment={"cable_machine"},
+    kcal_per_kg_rep=0.074,  # ROM ~0.6 m arc
+):
+    """Event representing cable woodchoppers."""
+
+
+@dataclass
+class CheatCurlEvent(
+    ExerciseEvent,
+    command="cheat_curl",
+    muscle_groups={
+        "arms/biceps": 0.8,
+        "core/extension": 0.1,
+        "shoulders/front": 0.1,
+    },
+    equipment={"barbell"},
+    kcal_per_kg_rep=0.043,  # ROM ~0.35 m
+):
+    """Event representing cheat curls (barbell curls using body swing)."""
+
+
+@dataclass
+class ChestSupportedRowEvent(
+    ExerciseEvent,
+    command="chest_supported_row",
+    muscle_groups={
+        "back/horizontal": 0.6,
+        "arms/biceps": 0.25,
+        "shoulders/rear": 0.15,
+    },
+    equipment={"dumbbell", "incline_bench"},
+    limbs=2,
+    kcal_per_kg_rep=0.049,  # ROM ~0.4 m
+):
+    """Event representing chest-supported dumbbell rows on an incline bench."""
+
+
+@dataclass
+class DeadliftEvent(
+    ExerciseEvent,
+    command="deadlift",
+    muscle_groups={
+        "legs/glutes": 0.3,
+        "legs/hamstrings": 0.25,
+        "core/extension": 0.25,
+        "legs/quads": 0.1,
+        "back/horizontal": 0.1,
+    },
+    equipment={"barbell"},
+    kcal_per_kg_rep=0.067,  # ROM ~0.55 m
+):
+    """Event representing barbell deadlifts."""
+
+
+@dataclass
+class FarmersCarryEvent(
+    ExerciseEvent,
+    command="farmers_carry",
+    muscle_groups={
+        "arms/forearms": 0.4,
+        "core/stabilizers": 0.35,
+        "back/horizontal": 0.15,
+        "legs/quads": 0.1,
+    },
+    equipment={"dumbbell"},
+    limbs=2,
+    kcal_per_rep=0.12,  # Per second of carry.
+):
+    """Event representing farmer's carry.
+
+    Sets are carry durations in seconds, weights are per hand.
+    """
+
+
+@dataclass
+class GoodMorningsEvent(
+    ExerciseEvent,
+    command="good_mornings",
+    muscle_groups={
+        "legs/hamstrings": 0.45,
+        "core/extension": 0.35,
+        "legs/glutes": 0.2,
+    },
+    equipment={"barbell"},
+    kcal_per_kg_rep=0.049,  # ROM ~0.4 m
+):
+    """Event representing barbell good mornings."""
+
+
+@dataclass
+class HipThrustEvent(
+    ExerciseEvent,
+    command="hip_thrust",
+    muscle_groups={
+        "legs/glutes": 0.7,
+        "legs/hamstrings": 0.2,
+        "core/extension": 0.1,
+    },
+    equipment={"barbell", "bench"},
+    kcal_per_kg_rep=0.037,  # ROM ~0.3 m
+):
+    """Event representing barbell hip thrusts with the back on a bench."""
+
+    bodyweight_fraction: ClassVar[float | None] = 0.6
+
+
+@dataclass
+class InclineBarbellPressEvent(
+    ExerciseEvent,
+    command="incline_barbell_press",
+    muscle_groups={
+        "chest/upper": 0.65,
+        "arms/triceps": 0.2,
+        "shoulders/front": 0.15,
+    },
+    equipment={"barbell", "incline_bench"},
+    kcal_per_kg_rep=0.055,  # ROM ~0.45 m
+):
+    """Event representing incline barbell bench press."""
+
+
+@dataclass
+class InclinePushUpsEvent(
+    ExerciseEvent,
+    command="incline_push_ups",
+    muscle_groups={
+        "chest/mid": 0.65,
+        "arms/triceps": 0.25,
+        "shoulders/front": 0.1,
+    },
+    equipment={"bench"},
+    kcal_per_kg_rep=0.043,  # ROM ~0.35 m
+):
+    """Event representing incline push ups with hands on a bench."""
+
+    bodyweight_fraction: ClassVar[float | None] = 0.55
+
+
+@dataclass
+class JumpRopeEvent(
+    ExerciseEvent,
+    command="jump_rope",
+    muscle_groups={
+        "calves": 0.5,
+        "legs/quads": 0.25,
+        "arms/forearms": 0.15,
+        "shoulders/front": 0.1,
+    },
+    equipment={"jump_rope"},
+    kcal_per_rep=0.1,  # Per jump.
+):
+    """Event representing jumping rope.
+
+    Sets are numbers of jumps.
+    """
+
+
+@dataclass
+class KippingPullUpsEvent(
+    ExerciseEvent,
+    command="kipping_pull_ups",
+    muscle_groups={
+        "back/vertical": 0.5,
+        "arms/biceps": 0.2,
+        "core/abs": 0.2,
+        "shoulders/front": 0.1,
+    },
+    equipment={"pull_up_bar"},
+    kcal_per_kg_rep=0.061,  # ROM ~0.5 m
+):
+    """Event representing kipping pull-ups (using body swing)."""
+
+    bodyweight_fraction: ClassVar[float | None] = 0.75
+
+
+@dataclass
+class PreacherCurlEvent(
+    ExerciseEvent,
+    command="preacher_curl",
+    muscle_groups={"arms/biceps": 1.0},
+    equipment={"preacher_bench"},
+    kcal_per_kg_rep=0.043,  # ROM ~0.35 m
+):
+    """Event representing preacher curls."""
+
+
+@dataclass
+class RomanianDeadliftEvent(
+    ExerciseEvent,
+    command="romanian_deadlift",
+    muscle_groups={
+        "legs/hamstrings": 0.5,
+        "legs/glutes": 0.3,
+        "core/extension": 0.2,
+    },
+    equipment={"barbell"},
+    kcal_per_kg_rep=0.055,  # ROM ~0.45 m
+):
+    """Event representing Romanian deadlifts."""
+
+
+@dataclass
+class RowingMachineEvent(MoveEvent):
+    """Event representing rowing on a rowing machine (ergometer)."""
+
+    muscle_groups: ClassVar[dict[str, float]] = {
+        "back/horizontal": 0.3,
+        "legs/quads": 0.3,
+        "legs/glutes": 0.15,
+        "core/abs": 0.15,
+        "arms/biceps": 0.1,
+    }
+    equipment: ClassVar[frozenset[str]] = frozenset({"rowing_machine"})
+    arguments: ClassVar[Arguments] = MoveEvent.arguments.replace(
+        ["rowing_machine"], "rowing_machine"
+    )
+
+
+@dataclass
+class SeatedDumbbellCurlEvent(
+    ExerciseEvent,
+    command="seated_dumbbell_curl",
+    muscle_groups={"arms/biceps": 1.0},
+    equipment={"dumbbell", "bench"},
+    kcal_per_kg_rep=0.043,  # ROM ~0.35 m
+):
+    """Event representing seated dumbbell curls."""
+
+
+@dataclass
+class StabilityBallStirThePotEvent(
+    ExerciseEvent,
+    command="stability_ball_stir_the_pot",
+    muscle_groups={
+        "core/abs": 0.5,
+        "core/stabilizers": 0.35,
+        "core/obliques": 0.15,
+    },
+    equipment={"stability_ball"},
+    kcal_per_rep=0.05,  # Per circle.
+):
+    """Event representing stir the pot (forearm plank on a stability ball).
+
+    Sets are numbers of circles.
+    """
+
+
+@dataclass
+class StandingBarbellOverheadTricepExtensionEvent(
+    ExerciseEvent,
+    command="standing_barbell_overhead_tricep_extension",
+    muscle_groups={"arms/triceps": 1.0},
+    equipment={"barbell"},
+    kcal_per_kg_rep=0.043,  # ROM ~0.35 m
+):
+    """Event representing standing barbell overhead tricep extensions."""
+
+
+@dataclass
+class TricepsPushdownEvent(
+    ExerciseEvent,
+    command="triceps_pushdown",
+    muscle_groups={"arms/triceps": 1.0},
+    equipment={"cable_machine"},
+    kcal_per_kg_rep=0.037,  # ROM ~0.3 m
+):
+    """Event representing cable triceps pushdowns."""
+
+
+@dataclass
+class WideGripPulldownEvent(
+    ExerciseEvent,
+    command="wide_grip_pulldown",
+    muscle_groups={
+        "back/vertical": 0.75,
+        "arms/biceps": 0.15,
+        "shoulders/rear": 0.1,
+    },
+    equipment={"lat_machine"},
+    kcal_per_kg_rep=0.061,  # ROM ~0.5 m
+):
+    """Event representing wide-grip lat pulldowns."""

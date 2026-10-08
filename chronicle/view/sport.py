@@ -6,7 +6,7 @@ from chronicle.event.sport import SportEvent
 from chronicle.objects.core import Place
 from chronicle.timeline import Timeline
 
-_MIN_EXERCISE_RATIO: float = 0.4
+_MIN_EXERCISE_RATIO: float = 0.2
 
 
 def _all_sport_subclasses(
@@ -22,8 +22,15 @@ def _all_sport_subclasses(
 class SportViewer:
     """Viewer for sport statistics."""
 
-    def __init__(self, timeline: Timeline) -> None:
+    def __init__(
+        self, timeline: Timeline, exercises: set[str] | None = None
+    ) -> None:
+        """Initialize the viewer.
+
+        :param exercises: commands of exercises to show, `None` for all
+        """
         self.timeline: Timeline = timeline
+        self.exercises: set[str] | None = exercises
 
         self.places: list[Place] = [
             obj
@@ -36,9 +43,7 @@ class SportViewer:
         )
         self.name_to_command: dict[str, str] = {}
 
-        for class_ in sorted(
-            _all_sport_subclasses(SportEvent), key=lambda c: c.arguments.command
-        ):
+        for class_ in self._classes():
             command: str = class_.arguments.command
             name: str = command.replace("_", " ")
             self.name_to_command[name] = command
@@ -60,11 +65,21 @@ class SportViewer:
             if ratio > _MIN_EXERCISE_RATIO
         )[:-9]
 
+    def _classes(self) -> list[type[SportEvent]]:
+        """Return sport event classes to show, sorted by command."""
+        return sorted(
+            (
+                class_
+                for class_ in _all_sport_subclasses(SportEvent)
+                if self.exercises is None
+                or class_.arguments.command in self.exercises
+            ),
+            key=lambda c: c.arguments.command,
+        )
+
     def get_html_exercises(self) -> str:
         rows: list[str] = []
-        for class_ in sorted(
-            _all_sport_subclasses(SportEvent), key=lambda c: c.arguments.command
-        ):
+        for class_ in self._classes():
             id_: str = class_.arguments.command
             name: str = class_.get_name()
             groups: str = ", ".join(
