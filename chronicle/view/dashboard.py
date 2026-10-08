@@ -461,6 +461,22 @@ METRIC_SOFT_MIN_THRESHOLD = 2
 METRIC_HARD_MIN_THRESHOLD = 1
 
 
+def safe_exercises(settings: Settings) -> set[str] | None:
+    """Return commands of exercises marked as safe in settings.
+
+    Returns `None` (show all exercises) if settings have no `exercises` list.
+    Exercises absent from the list are considered not safe.
+    """
+    exercises: list[dict] | None = settings.get("exercises")
+    if exercises is None:
+        return None
+    return {
+        exercise["id"]
+        for exercise in exercises
+        if exercise.get("safety") == "safe"
+    }
+
+
 def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
     """Print dashboard."""
     data: DashboardData = DashboardData(timeline, settings)
@@ -500,7 +516,7 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
                 print(f"  - {metric.action} {r_to_text(r)}")
         print()
 
-    sport_viewer: SportViewer = SportViewer(timeline)
+    sport_viewer: SportViewer = SportViewer(timeline, safe_exercises(settings))
     sport_metrics = data.metrics["Fitness"]
     home = []
     gym = []
@@ -928,23 +944,19 @@ def _trend_svg(trend: list[float | None], color: str) -> str:
 
 
 def _exercises_html(sport_viewer: SportViewer, group: str) -> str:
-    lines: list[str] = []
+    """Return exercises for the muscle group available at any place."""
+    ratios: dict[str, float] = {}
     for place in sport_viewer.places:
-        names = sport_viewer.by_group[group][place.id]
-        if not names:
-            continue
-        links = ", ".join(
-            f'<a href="#ex-{sport_viewer.name_to_command[name]}"'
-            f' style="opacity:{max(0.4, ratio):.2f}">{escape(name)}</a>'
-            for name, ratio in sorted(names.items(), key=lambda x: -x[1])
-        )
-        place_name = escape(str(place.name or place.id))
-        lines.append(
-            f'<div><span class="place">{place_name}</span>{links}</div>'
-        )
-    if not lines:
+        for name, ratio in sport_viewer.by_group[group][place.id].items():
+            ratios[name] = max(ratio, ratios.get(name, 0.0))
+    if not ratios:
         return ""
-    return f'<div class="exercises">{"".join(lines)}</div>'
+    links = ", ".join(
+        f'<a href="#ex-{sport_viewer.name_to_command[name]}"'
+        f' style="opacity:{max(0.4, ratio):.2f}">{escape(name)}</a>'
+        for name, ratio in sorted(ratios.items(), key=lambda x: (-x[1], x[0]))
+    )
+    return f'<div class="exercises">{links}</div>'
 
 
 def _section_html(
@@ -1172,7 +1184,7 @@ def _reference_html(title: str, content: str, *, open_: bool = False) -> str:
 def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
     """Generate a self-contained minimalist HTML dashboard."""
     data: DashboardData = DashboardData(timeline, settings)
-    sport_viewer: SportViewer = SportViewer(timeline)
+    sport_viewer: SportViewer = SportViewer(timeline, safe_exercises(settings))
     food_viewer: FoodViewer = FoodViewer(timeline)
 
     days: int = max(_HEATMAP_DAYS, _TREND_DAYS)
@@ -1296,7 +1308,7 @@ def _markdown_table(header: list[str], rows: list[list[str]]) -> str:
 def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
     """Generate the dashboard as Markdown for reading by LLMs."""
     data: DashboardData = DashboardData(timeline, settings)
-    sport_viewer: SportViewer = SportViewer(timeline)
+    sport_viewer: SportViewer = SportViewer(timeline, safe_exercises(settings))
 
     now: datetime = datetime.fromisoformat(data.timestamp)
     day: datetime = now - timedelta(hours=DAY_THRESHOLD)
