@@ -145,3 +145,41 @@ details.reference[open] > summary::after { transform: rotate(90deg); }
 }
 .scroll td[style*="background"] { color: #1d1d1f; }
 .scroll small { font-weight: 400; }
+
+.bookshelf { --plank: #d9cfc1; --plank-edge: #b9ad9c; }
+@media (prefers-color-scheme: dark) {
+  .bookshelf { --plank: #4a4238; --plank-edge: #2e2923; }
+}
+.shelf {
+  position: relative; display: flex; align-items: flex-end; gap: 1px;
+  height: 150px; margin: 10px 0 22px; padding: 0 6px;
+  border-bottom: 8px solid var(--plank);
+}
+.shelf::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -12px;
+  height: 4px; background: var(--plank-edge);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, .18);
+}
+.spine {
+  position: relative; flex: none; min-width: 4px; overflow: hidden;
+  border-radius: 2px 2px 0 0;
+  background-image: linear-gradient(
+    90deg, rgba(0, 0, 0, .28), rgba(255, 255, 255, .14) 22%,
+    rgba(255, 255, 255, .04) 55%, rgba(0, 0, 0, .3)
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.spine::before, .spine::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 2px;
+  background: currentColor; opacity: .55;
+}
+.spine::before { top: 6px; }
+.spine::after { bottom: 6px; }
+/* Lines imitating the title. */
+.spine .title {
+  position: absolute; inset: 0; display: flex;
+  justify-content: center; align-items: center; gap: 2px;
+}
+.spine .title span {
+  display: block; border-radius: 1px; background: currentColor; opacity: .7;
+}

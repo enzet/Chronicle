@@ -7,7 +7,9 @@ sparkline, a daily heatmap strip ending with the current score, and today's
 value.
 """
 
+import hashlib
 import math
+import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -15,6 +17,7 @@ from html import escape
 from pathlib import Path
 from typing import Literal, cast
 
+from chronicle.objects.core import Book
 from chronicle.settings import Settings
 from chronicle.summary.core import Summary
 from chronicle.timeline import Timeline
@@ -92,6 +95,8 @@ class DashboardData:
 
     timestamp: str
     metrics: dict[str, MetricsSection]
+    finished_books: list[tuple[datetime, Book]]
+    """Books finished in the current year with their finish days."""
 
     def __init__(self, timeline: Timeline, settings: Settings) -> None:
         """Extract dashboard data from the timeline."""
@@ -152,7 +157,11 @@ class DashboardData:
                 )
             return None
 
+        finished: dict[Book, datetime] = {}
         for i, (day, _, summary) in enumerate(days):
+            if day.year == today_start.year:
+                for book in summary.finished_books:
+                    finished[book] = day
             for metric_id in ids_to_extract:
                 extractor = _get_extractor(metric_id)
                 raw_values[metric_id].append(
@@ -285,6 +294,10 @@ class DashboardData:
                 )
             self.metrics[section_label] = section
 
+        self.finished_books = sorted(
+            ((day, book) for book, day in finished.items()),
+            key=lambda x: x[0],
+        )
         self.timestamp = now.isoformat()
 
     def get_metrics(self) -> list[MetricData]:
@@ -1015,6 +1028,139 @@ def _section_html(
     )
 
 
+def _book_pages(book: Book) -> str:
+    return str(int(book.volume)) if book.volume else ""
+
+
+def _books_html(finished: list[tuple[datetime, Book]]) -> str:
+    """Return a card with books finished in the current year, newest first."""
+    if not finished:
+        return ""
+    year: int = finished[-1][0].year
+    pages: int = sum(int(book.volume or 0) for _, book in finished)
+    rows: str = "".join(
+        f'<div class="row book"><span class="muted num">{day:%b %-d}</span>'
+        f'<span class="label">{escape(book.title or book.id or "")}'
+        + (
+            f' <span class="muted">{escape(book.author)}</span>'
+            if book.author
+            else ""
+        )
+        + f'</span><span class="today num">{_book_pages(book)}'
+        + ("<small> p</small>" if book.volume else "")
+        + "</span></div>"
+        for day, book in reversed(finished)
+    )
+    count: int = len(finished)
+    return (
+        '<section class="card section books"'
+        ' style="--cols:48px minmax(0, 1fr) 64px">'
+        f"<h2>Books finished in {year}"
+        f'<span class="score num muted">{count}'
+        f" book{'s' if count != 1 else ''} · {pages} p</span></h2>"
+        f"{rows}</section>"
+    )
+
+
+# Book cloth colors for the bookshelf: (cloth, gilt bands).
+_SPINE_COLORS: list[tuple[str, str]] = [
+    ("#2c3e63", "#f2e6c9"),  # Navy.
+    ("#7a2e3a", "#f4e3c3"),  # Burgundy.
+    ("#2f5d50", "#efe4c8"),  # Forest green.
+    ("#c9a227", "#2b2414"),  # Mustard.
+    ("#2a7f8e", "#f3f0e6"),  # Teal.
+    ("#5b3a6b", "#f1e2c6"),  # Plum.
+    ("#3a3a3c", "#e9d8a6"),  # Charcoal.
+    ("#b5523b", "#fbefe0"),  # Terracotta.
+    ("#d8c8a8", "#3b3226"),  # Sand.
+    ("#5a6b7b", "#f4f1ea"),  # Slate.
+    ("#6b7b3a", "#f6efd9"),  # Olive.
+    ("#c77d8a", "#fff7f2"),  # Dusty rose.
+]
+_SHELF_PAGES: int = 7200
+"""Number of pages that fill one shelf."""
+_MIN_SPINE_PAGES: int = 40
+"""Thinner books are drawn as if they had this many pages."""
+_ONE_LINE_PAGES: int = 150
+"""Books with fewer pages have no title lines on the spine."""
+_TWO_LINES_PAGES: int = 250
+"""Books with fewer pages have at most one title line on the spine."""
+
+
+def _title_lines_html(number: int, pages: float) -> str:
+    """Return one or two vertical lines imitating the title on a spine.
+
+    Lines are vertically centered. Their number, length, and thickness are
+    pseudo-random but stable for the given number.
+    """
+    if pages < _ONE_LINE_PAGES:
+        return ""
+    rng = random.Random(number)
+    count: int = 1 if pages < _TWO_LINES_PAGES else rng.choice((1, 2, 2))
+    lengths: list[float] = [rng.uniform(35, 60)]
+    if count == 2:  # noqa: PLR2004
+        lengths.append(lengths[0] * rng.uniform(0.4, 0.85))
+    lines: str = "".join(
+        f'<span style="height:{length:.0f}%;width:{width}px"></span>'
+        for length, width in zip(
+            lengths, (rng.choice((2, 2.5)), 1.5), strict=False
+        )
+    )
+    return f'<span class="title">{lines}</span>'
+
+
+def _book_hash(book: Book) -> int:
+    """Return a stable pseudo-random number for the book."""
+    key: str = book.id or book.title or ""
+    return int.from_bytes(hashlib.md5(key.encode()).digest()[:4], "big")  # noqa: S324
+
+
+def _bookshelf_html(finished: list[tuple[datetime, Book]]) -> str:
+    """Return a card with finished books drawn as spines on shelves.
+
+    Spine width is proportional to the number of pages, height and color are
+    pseudo-random but stable for every book.
+    """
+    if not finished:
+        return ""
+
+    shelves: list[list[str]] = [[]]
+    filled: float = 0.0
+    for day, book in finished:
+        pages: float = max(book.volume or 0.0, _MIN_SPINE_PAGES)
+        if filled and filled + pages > _SHELF_PAGES:
+            shelves.append([])
+            filled = 0.0
+        filled += pages
+
+        number: int = _book_hash(book)
+        height: float = 72 + (number % 1000) / 1000 * 28
+        background, color = _SPINE_COLORS[(number >> 10) % len(_SPINE_COLORS)]
+        title: str = escape(book.title or book.id or "")
+        tooltip: str = (
+            f"{title} · {_book_pages(book)} p · finished {day:%b %-d}"
+            if book.volume
+            else f"{title} · finished {day:%b %-d}"
+        )
+        shelves[-1].append(
+            f'<span class="spine" title="{tooltip}" style="'
+            f"width:{pages / _SHELF_PAGES * 100:.2f}%;height:{height:.0f}%;"
+            f'background-color:{background};color:{color}">'
+            f"{_title_lines_html(number, pages)}</span>"
+        )
+
+    year: int = finished[-1][0].year
+    return (
+        '<section class="card section bookshelf">'
+        f"<h2>Bookshelf {year}"
+        f'<span class="score num muted">{len(finished)} books</span></h2>'
+        + "".join(
+            f'<div class="shelf">{"".join(spines)}</div>' for spines in shelves
+        )
+        + "</section>"
+    )
+
+
 def _reference_html(title: str, content: str, *, open_: bool = False) -> str:
     return (
         f'<details class="card reference"{" open" if open_ else ""}>'
@@ -1092,12 +1238,15 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         "<title>Dashboard</title>\n"
         f"<style>\n{css}</style>\n</head>\n<body>\n<main>\n"
-        f'<div class="overview">{"".join(tiles)}</div>\n'
+        f'<div class="sections">{"".join(sections)}'
+        f"{_bookshelf_html(data.finished_books)}</div>\n"
         f"{attention_html}\n"
-        f'<div class="sections">{"".join(sections)}</div>\n'
+        f'<div class="overview">{"".join(tiles)}</div>\n'
         f"{references}\n"
         f"</main>\n<script>\n{script}</script>\n</body>\n</html>"
     )
+    # Temporary removed:
+    #   - `_books_html(data.finished_books)`.
 
 
 _STATUS_WORDS: list[tuple[float, str]] = [(1.0, "bad"), (2.0, "warning")]
@@ -1275,6 +1424,31 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
                 ]
             )
         lines += [f"## {section.label}", "", _markdown_table(header, rows), ""]
+
+    if data.finished_books:
+        year = data.finished_books[-1][0].year
+        lines += [f"## Books finished in {year}", ""]
+        has_authors: bool = any(book.author for _, book in data.finished_books)
+        lines.append(
+            _markdown_table(
+                [
+                    "Finished",
+                    "Title",
+                    *(["Author"] if has_authors else []),
+                    "Pages",
+                ],
+                [
+                    [
+                        f"{finished:%Y-%m-%d}",
+                        book.title or book.id or "",
+                        *([book.author or ""] if has_authors else []),
+                        _book_pages(book),
+                    ]
+                    for finished, book in data.finished_books
+                ],
+            )
+        )
+        lines.append("")
 
     groups: list[str] = [
         metric.key.removeprefix("muscle_").removesuffix("_day")

@@ -81,10 +81,14 @@ def main() -> None:
         "dashboard", help="generate HTML dashboard"
     )
     dashboard_parser.add_argument(
-        "--output",
-        "-o",
+        "--output-html",
         metavar="FILE",
-        help="write HTML to FILE (default: stdout)",
+        help="write HTML dashboard to FILE",
+    )
+    dashboard_parser.add_argument(
+        "--output-md",
+        metavar="FILE",
+        help="write Markdown dashboard for LLMs to FILE",
     )
     dashboard_parser.add_argument(
         "--terminal",
@@ -372,14 +376,25 @@ def main() -> None:
             print_dashboard_cli(timeline, settings)
             return
 
-        from chronicle.view.dashboard import generate_dashboard_html
+        if not arguments.output_html and not arguments.output_md:
+            dashboard_parser.error(
+                "specify --output-html, --output-md, or --terminal"
+            )
 
-        output_path = arguments.output
-        content = generate_dashboard_html(timeline, settings)
-        if output_path:
-            Path(output_path).write_text(content, encoding="utf-8")
-        else:
-            print(content)
+        from chronicle.view.dashboard import (
+            generate_dashboard_html,
+            generate_dashboard_markdown,
+        )
+
+        if arguments.output_html:
+            Path(arguments.output_html).write_text(
+                generate_dashboard_html(timeline, settings), encoding="utf-8"
+            )
+        if arguments.output_md:
+            Path(arguments.output_md).write_text(
+                generate_dashboard_markdown(timeline, settings),
+                encoding="utf-8",
+            )
         return
 
     if command == "interpret":

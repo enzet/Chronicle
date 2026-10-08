@@ -1,10 +1,12 @@
 """Viewer for books, podcasts, and videos."""
 
 import argparse
+import html
 import re
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from rich import box
 from rich.console import Console
@@ -23,6 +25,171 @@ from chronicle.util import empty_filter, filter_by_year
 from chronicle.value import AudiobookVolume, Language, Volume
 
 EQUALS_TRESHOLD: float = 0.1
+
+VOLUME_BAR_WIDTH: float = 200.0
+"""Width of the volume bar for objects with unknown number of pages."""
+
+VOLUME_BAR_PIXELS_PER_PAGE: float = 0.3
+
+LANGUAGE_FLAGS: dict[str, str] = {
+    "de": "🇩🇪",
+    "en": "🇬🇧",
+    "eo": "💚",  # There is no Esperanto flag emoji.
+    "es": "🇪🇸",
+    "fr": "🇫🇷",
+    "it": "🇮🇹",
+}
+"""Emoji flags for book languages."""
+
+
+def get_book_title(book: Book) -> str:
+    """Get book title with emoji flag of its language if there is one."""
+
+    title: str = book.title or ""
+    if book.language and book.language.code in LANGUAGE_FLAGS:
+        return f"{title} {LANGUAGE_FLAGS[book.language.code]}"
+    return title
+
+
+VOLUME_BAR_HEIGHT: float = 10.0
+
+HTML_TABLE_STYLE: str = """
+body {
+    font-family: "SF Pro", sans-serif;
+}
+table {
+    border-collapse: collapse;
+}
+th, td {
+    padding: 4px 7px;
+    border: 1px inset;
+    text-align: left;
+}
+.right {
+    text-align: right;
+}
+td:nth-child(2) {
+    max-width: 400px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.volume-bar {
+    vertical-align: middle;
+}
+"""
+
+
+class RawHtml(str):
+    """HTML code that should be written to the table cell without escaping."""
+
+    __slots__ = ()
+
+
+def get_volume_bar(
+    volumes: list[Volume | AudiobookVolume], pages: float | None = None
+) -> RawHtml:
+    """Get SVG bar with read parts of the object.
+
+    :param volumes: volumes in percents
+    :param pages: number of pages of the object; if set, the bar width is
+        proportional to it, otherwise the width is fixed
+    """
+    bar_width: float = (
+        pages * VOLUME_BAR_PIXELS_PER_PAGE if pages else VOLUME_BAR_WIDTH
+    )
+    parts: list[str] = [
+        f'<svg class="volume-bar" width="{bar_width:g}" '
+        f'height="{VOLUME_BAR_HEIGHT:g}">',
+        f'<rect width="{bar_width:g}" '
+        f'height="{VOLUME_BAR_HEIGHT:g}" fill="#ddd"/>',
+    ]
+    for volume in volumes:
+        if volume.from_ is None or volume.to_ is None:
+            continue
+        from_: float = max(0.0, min(100.0, volume.from_))
+        to_: float = max(0.0, min(100.0, volume.to_))
+        x: float = from_ / 100.0 * bar_width
+        width: float = (to_ - from_) / 100.0 * bar_width
+        parts.append(
+            f'<rect x="{x:.2f}" width="{width:.2f}" '
+            f'height="{VOLUME_BAR_HEIGHT:g}" fill="#4448">'
+            f"<title>{html.escape(volume.to_string())}</title></rect>"
+        )
+    parts.append("</svg>")
+
+    return RawHtml("".join(parts))
+
+
+def get_coverage(
+    volumes: list[Volume | AudiobookVolume], maximum: float = 100.0
+) -> float:
+    """Get covered part of the object.
+
+    Overlapping volumes are counted only once.
+
+    :param volumes: volumes in the same measure, percents by default
+    :param maximum: maximum volume value, volumes are clipped by it
+    """
+    intervals: list[tuple[float, float]] = sorted(
+        (max(0.0, v.from_), min(maximum, v.to_))
+        for v in volumes
+        if v.from_ is not None and v.to_ is not None and v.from_ < v.to_
+    )
+    coverage: float = 0.0
+    end: float = 0.0
+    for from_, to_ in intervals:
+        if to_ > end:
+            coverage += to_ - max(from_, end)
+            end = to_
+
+    return coverage
+
+
+def write_html_table(
+    output_path: Path,
+    title: str,
+    columns: list[tuple[str, str]],
+    rows: list[tuple[str, ...]],
+) -> None:
+    """Write table to HTML file.
+
+    Cells are escaped unless they are `RawHtml`.
+
+    :param output_path: path to the output HTML file
+    :param title: table title
+    :param columns: list of column names and justifications (`left` or
+        `right`)
+    :param rows: table rows
+    """
+    lines: list[str] = [
+        "<!DOCTYPE html>",
+        "<html>",
+        "<head>",
+        '<meta charset="utf-8">',
+        f"<title>{html.escape(title)}</title>",
+        f"<style>{HTML_TABLE_STYLE}</style>",
+        "</head>",
+        "<body>",
+        f"<h1>{html.escape(title)}</h1>",
+        "<table>",
+        "<tr>",
+    ]
+    for name, justify in columns:
+        lines.append(f'<th class="{justify}">{html.escape(name)}</th>')
+    lines.append("</tr>")
+    for row in rows:
+        lines.append("<tr>")
+        for (_, justify), cell in zip(columns, row, strict=True):
+            content: str = (
+                cell if isinstance(cell, RawHtml) else html.escape(cell)
+            )
+            lines.append(f'<td class="{justify}">{content}</td>')
+        lines.append("</tr>")
+    lines += ["</table>", "</body>", "</html>"]
+
+    with output_path.open("w", encoding="utf-8") as output_file:
+        output_file.write("\n".join(lines) + "\n")
 
 
 def format_episodes(episodes: list[int | str]) -> str:
@@ -108,7 +275,7 @@ def normalize(
     if volume.measure == "percent":
         return volume
 
-    if volume.from_ and volume.to_ and volume.of:
+    if volume.from_ is not None and volume.to_ is not None and volume.of:
         return Volume(
             None,
             volume.from_ / volume.of * 100,
@@ -119,8 +286,8 @@ def normalize(
 
     if (
         volume.measure == "pages"
-        and volume.from_
-        and volume.to_
+        and volume.from_ is not None
+        and volume.to_ is not None
         and book.volume
     ):
         return Volume(
@@ -212,7 +379,7 @@ class BookViewer:
 
         summary = self.timeline.get_summary(filter_=filter_)
 
-        rows: list[tuple[str, str, str]] = []
+        rows: list[tuple[str, ...]] = []
         for index, book in enumerate(
             sorted(
                 summary.finished_books,
@@ -227,6 +394,16 @@ class BookViewer:
                     str(int(book.volume)) if book.volume else "",
                 )
             )
+
+        if arguments.html:
+            write_html_table(
+                Path(arguments.html),
+                title,
+                [("", "left"), ("Title", "left"), ("Pages", "right")],
+                rows,
+            )
+            return
+
         match arguments.style:
             case "minimal":
                 table_style = box.SIMPLE_HEAD
@@ -295,17 +472,15 @@ class BookViewer:
         else:
             filter_ = empty_filter
 
-        table: Table = Table(box=box.ROUNDED, title="Books")
-        table.add_column("Title", width=50)
-        table.add_column("Volumes")
-
         books: dict[Book, list[ReadEvent | ListenAudiobookEvent]] = (
             self.get_books(filter_)
         )
 
-        for book, events in sorted(
-            books.items(), key=lambda x: x[0].volume if x[0].volume else 0
-        ):
+        # Read pages, coverage, terminal row, and HTML row for each book.
+        entries: list[
+            tuple[float, float, tuple[str, ...], tuple[str, ...]]
+        ] = []
+        for book, events in books.items():
             if not book:
                 continue
             volumes: set[Volume | AudiobookVolume] = {
@@ -317,13 +492,74 @@ class BookViewer:
             }
             volumes = {normalize(volume, book) for volume in volumes}
             volumes = union_volumes(volumes)
-            table.add_row(
-                book.title,
-                ", ".join(
-                    v.to_string()
-                    for v in sorted(volumes, key=lambda v: v.from_ or 0)
-                ),
+            sorted_volumes: list[Volume | AudiobookVolume] = sorted(
+                volumes, key=lambda v: v.from_ or 0
             )
+            # Volumes that cannot be represented in percent (e.g. pages for
+            # a book without known number of pages) are shown as text.
+            percent_volumes: list[Volume | AudiobookVolume] = [
+                v for v in sorted_volumes if v.measure == "percent"
+            ]
+            other_text: str = ", ".join(
+                v.to_string() for v in sorted_volumes if v.measure != "percent"
+            )
+            volume_cell: str = get_volume_bar(percent_volumes, book.volume)
+            if other_text:
+                volume_cell = RawHtml(
+                    f"{volume_cell} {html.escape(other_text)}"
+                )
+            coverage: float = get_coverage(percent_volumes)
+            read_pages: float = (
+                coverage / 100.0 * book.volume
+                if book.volume
+                else get_coverage(
+                    [v for v in sorted_volumes if v.measure == "pages"],
+                    maximum=float("inf"),
+                )
+            )
+            pages_cell: str = f"{read_pages:.0f}" if read_pages else ""
+            entries.append(
+                (
+                    read_pages,
+                    coverage,
+                    (
+                        get_book_title(book),
+                        pages_cell,
+                        ", ".join(v.to_string() for v in sorted_volumes),
+                    ),
+                    (get_book_title(book), pages_cell, volume_cell),
+                )
+            )
+
+        entries.sort(key=lambda x: (-x[0], -x[1], x[2][0]))
+        rows: list[tuple[str, ...]] = [
+            (str(index + 1), *entry[2]) for index, entry in enumerate(entries)
+        ]
+        html_rows: list[tuple[str, ...]] = [
+            (str(index + 1), *entry[3]) for index, entry in enumerate(entries)
+        ]
+
+        if arguments.html:
+            write_html_table(
+                Path(arguments.html),
+                "Books",
+                [
+                    ("", "right"),
+                    ("Title", "left"),
+                    ("Pages", "right"),
+                    ("Volumes", "left"),
+                ],
+                html_rows,
+            )
+            return
+
+        table: Table = Table(box=box.ROUNDED, title="Books")
+        table.add_column("", justify="right")
+        table.add_column("Title", width=50)
+        table.add_column("Pages", justify="right")
+        table.add_column("Volumes")
+        for row in rows:
+            table.add_row(*row)
 
         console.print(table)
 
