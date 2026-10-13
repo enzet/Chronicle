@@ -347,7 +347,14 @@ class Airport(Place):
 
     arguments: ClassVar[Arguments] = Place.arguments.replace(
         ["airport"], "airport"
-    ).add_object_argument("city", City)
+    ).add(
+        Argument(
+            "city",
+            patterns=[re.compile(r"(@[a-zA-Z0-9_]+)")],
+            loader=lambda value, objects: objects.objects.get(value[1:]),
+            command_printer=lambda x: f"@{x.id}",
+        )
+    )
 
 
 @dataclass

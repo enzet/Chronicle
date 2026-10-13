@@ -1,15 +1,34 @@
 """Events representing being at some place."""
 
-import re
+import logging
 from dataclasses import dataclass, field
 from typing import ClassVar
 
 from chronicle.argument import Argument, Arguments
 from chronicle.event.core import Event
-from chronicle.objects.core import Person, Place
+from chronicle.objects.core import Objects, Person, Place
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
+
+logger: logging.Logger = logging.getLogger(__name__)
+
+
+def load_place(value: str, objects: Objects) -> Place | None:
+    """Get a declared place or create a new one from its description.
+
+    Reference to a place that is not declared is ignored, so the event is kept.
+    """
+    if value.startswith("@"):
+        place_id: str = value.split(" ")[0].removeprefix("@")
+        place: Place | None = objects.objects.get(place_id)
+        if place is None:
+            logger.warning("Place `@%s` is not declared.", place_id)
+        return place
+
+    place = Place.from_value(value)
+    objects.set_object("CHRONICLE_DEFAULT_" + value, place)
+    return place
 
 
 @dataclass
@@ -24,15 +43,18 @@ class PlaceEvent(Event):
 
     arguments: ClassVar[Arguments] = (
         Arguments(["place"], "place")
-        .add_object_argument("place", Place)
+        .add(
+            Argument(
+                "place",
+                loader=load_place,
+                command_printer=lambda x: f"@{x.id}",
+            )
+        )
         .add(
             Argument(
                 "persons",
                 prefix="with",
-                patterns=[re.compile(r"@[a-zA-Z0-9_]+(;@[a-zA-Z0-9_]+)*")],
-                extractors=[
-                    lambda groups: [Person(x) for x in groups(0).split(";")]
-                ],
+                loader=lambda value, _: [Person(x) for x in value.split(";")],
             )
         )
     )

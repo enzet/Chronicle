@@ -1,9 +1,11 @@
 """Viewer for travel events."""
 
 import json
+import logging
 import threading
 import webbrowser
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
@@ -24,7 +26,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from chronicle.event.transport import TransportEvent
+from chronicle.objects.core import Airport, City, Country, Place
 from chronicle.timeline import Timeline
+
+logger: logging.Logger = logging.getLogger(__name__)
 
 EARTH_RADIUS_KM: float = 6371.0
 MAX_SEGMENT_LENGTH_KM: float = 100.0
@@ -32,6 +37,13 @@ SVG_WIDTH: int = 3000
 SVG_HEIGHT: int = 2984
 MAX_SVG_LATITUDE: float = 85.0
 MIN_POLYLINE_POINTS: int = 2
+MAX_TRIP_DURATION: timedelta = timedelta(days=7)
+"""Transport events with longer time span have imprecise time and are ignored
+when detecting location.
+"""
+WHOLE_DAY_END: time = time(0, 1)
+"""Upper bound of an event without time is at most this time of the next day."""
+UNKNOWN_COUNTRY: str = "Unknown country"
 _MERCATOR_TOP: float = log(tan(pi / 4.0 + radians(MAX_SVG_LATITUDE) / 2.0))
 _MERCATOR_BOTTOM: float = log(tan(pi / 4.0 + radians(-MAX_SVG_LATITUDE) / 2.0))
 
@@ -39,7 +51,7 @@ _MERCATOR_BOTTOM: float = log(tan(pi / 4.0 + radians(-MAX_SVG_LATITUDE) / 2.0))
 if TYPE_CHECKING:
     from argparse import Namespace
 
-    from chronicle.objects.core import Objects, Place
+    from chronicle.objects.core import Objects
 
 
 @dataclass
@@ -172,6 +184,152 @@ class TravelViewer:
             previous_place = place
 
         return lines
+
+
+@dataclass
+class CountryDays:
+    """Days spent in a country and in its cities."""
+
+    country: str
+    """Name of the country."""
+
+    dates: set[date] = field(default_factory=set)
+    """Days with any presence in the country."""
+
+    cities: dict[str, set[date]] = field(default_factory=dict)
+    """Days with any presence in each city of the country."""
+
+
+def _get_city_and_country(place: "Place") -> tuple[str, str]:
+    """Return names of the city and the country of the place."""
+    if isinstance(place, Airport) and place.city:
+        place = place.city
+    if isinstance(place, Country):
+        return place.name or place.id, place.name or place.id
+    country: str = UNKNOWN_COUNTRY
+    if isinstance(place, City) and place.country:
+        country = place.country.name or place.country.id
+    return place.name or place.id, country
+
+
+def count_days_by_place(
+    timeline: Timeline, start: date, end: date
+) -> list[CountryDays]:
+    """Count days spent in each country and city from start to end inclusive.
+
+    Location is detected from transport events: after a trip one stays at its
+    destination until the next trip. A day is counted for a place if one was
+    there at any moment of that day, so a travel day is counted for both
+    places. Transit stops are not counted.
+
+    :return: countries sorted by the number of days, largest first
+    """
+    objects: Objects = timeline.objects
+
+    # Trips by departure and route: arrival, places, is transit. The same trip
+    # may be recorded more than once.
+    # Places that are not declared are `None`: the location is unknown.
+    unique: dict[
+        tuple[datetime, tuple[str, ...]],
+        tuple[datetime, list[Place | None], bool],
+    ] = {}
+    unknown: set[str] = set()
+    for event in timeline.get_events():
+        if not isinstance(event, TransportEvent):
+            continue
+        lower: datetime | None = event.time.get_lower()
+        upper: datetime | None = event.time.get_upper()
+        if lower is None:
+            continue
+        if upper is None or upper < lower:
+            upper = lower
+        if upper - lower > MAX_TRIP_DURATION:
+            continue
+        if (
+            lower.time() == time.min
+            and upper.time() <= WHOLE_DAY_END
+            and upper.date() > lower.date()
+        ):
+            # Only dates are known: the upper bound is the midnight after
+            # the last day, stay in that day.
+            upper = datetime.combine(
+                upper.date(), time.min, upper.tzinfo
+            ) - timedelta(microseconds=1)
+        places: list[Place | None] = []
+        for place_id in event.place_ids:
+            place = objects.objects.get(place_id.removeprefix("@"))
+            if not isinstance(place, Place):
+                unknown.add(place_id)
+                place = None
+            places.append(place)
+        if len(places) < MIN_POLYLINE_POINTS or not any(places):
+            continue
+        key = (lower, tuple(event.place_ids))
+        is_transit: bool = event.is_transit
+        if key in unique:
+            upper = min(upper, unique[key][0])
+            is_transit = is_transit or unique[key][2]
+        unique[key] = (upper, places, is_transit)
+    if unknown:
+        logger.warning(
+            "Places %s used in transport events are not declared, location"
+            " there is unknown.",
+            ", ".join(sorted(unknown)),
+        )
+    trips: list[tuple[datetime, datetime, list[Place | None], bool]] = sorted(
+        (
+            (departure, arrival, places, is_transit)
+            for (departure, _), (arrival, places, is_transit) in unique.items()
+        ),
+        key=lambda trip: trip[0],
+    )
+
+    # Moments of arriving at places: time, place, whether to count the stay.
+    points: list[tuple[datetime, Place | None, bool]] = []
+    for index, (departure, latest, places, is_transit) in enumerate(trips):
+        # Arrival time may be imprecise (e.g. only a date is known), but one
+        # arrives before the next departure.
+        arrival: datetime = latest
+        if index + 1 < len(trips):
+            arrival = min(arrival, trips[index + 1][0])
+        for place_index, place in enumerate(places):
+            if place_index == 0:
+                # Add the origin only if it is known and it is not where the
+                # last trip ended.
+                previous: Place | None = points[-1][1] if points else None
+                if place is None or (
+                    previous is not None
+                    and _get_city_and_country(previous)
+                    == _get_city_and_country(place)
+                ):
+                    continue
+                points.append((departure, place, True))
+                continue
+            moment = departure + (arrival - departure) * place_index / (
+                len(places) - 1
+            )
+            points.append((moment, place, not is_transit))
+
+    result: dict[str, CountryDays] = {}
+    for index, (moment, place, is_counted) in enumerate(points):
+        if not is_counted or place is None:
+            continue
+        leave: date = (
+            points[index + 1][0].date() if index + 1 < len(points) else end
+        )
+        day: date = max(moment.date(), start)
+        last: date = min(leave, end)
+        if day > last:
+            continue
+        city, country = _get_city_and_country(place)
+        country_days = result.setdefault(country, CountryDays(country))
+        city_dates = country_days.cities.setdefault(city, set())
+        while day <= last:
+            country_days.dates.add(day)
+            city_dates.add(day)
+            day += timedelta(days=1)
+
+    return sorted(result.values(), key=lambda x: (-len(x.dates), x.country))
 
 
 def interpolate_great_circle(

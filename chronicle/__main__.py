@@ -206,6 +206,11 @@ def main() -> None:
     view_podcasts_parser = view_sub_parsers.add_parser("podcasts")
     view_podcasts_parser.add_argument("--title", default=None, type=str)
 
+    view_presence_parser = view_sub_parsers.add_parser(
+        "presence", help="days spent in cities and countries"
+    )
+    view_presence_parser.add_argument("--year", default=0, type=int)
+
     view_sub_parsers.add_parser("sport")
     view_sub_parsers.add_parser("weight")
 
@@ -316,6 +321,11 @@ def main() -> None:
                 from chronicle.view.artwork import PodcastViewer
 
                 PodcastViewer(timeline).print_podcasts()
+
+            elif arguments.sub_command == "presence":
+                from chronicle.view.presence import PresenceViewer
+
+                PresenceViewer(timeline).process_command(console, arguments)
 
             elif arguments.sub_command == "sport":
                 from chronicle.view.sport import SportViewer
