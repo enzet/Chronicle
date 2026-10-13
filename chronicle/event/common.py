@@ -116,11 +116,33 @@ class MedicationEvent(Event):
         self, summary: Summary, ratio: float = 1.0, is_main: bool = True
     ) -> None:
         """Register microelements."""
-        if is_main and self.value is not None and self.medication == "d3":
-            summary.register_vitamin_d(self.value * ratio)
+        if not is_main or self.value is None:
+            return
 
-        if is_main and self.value is not None and self.medication == "c":
-            summary.register_vitamin_c(self.value * ratio)
+        value: float = self.value * ratio
+
+        match self.medication:
+            case "d3":
+                summary.register_vitamin_d(value)
+            case "c":
+                summary.register_vitamin_c(value)
+            case "mg":
+                summary.register_magnesium(value)
+            case "zn":
+                summary.register_zinc(value)
+            case "ca":
+                summary.register_calcium(value)
+            case "fe":
+                summary.register_iron(value)
+            case "k":
+                summary.register_potassium(value)
+            case "na":
+                summary.register_sodium(value)
+            case "b12":
+                summary.register_vitamin_b12(value)
+            case "omega3":
+                # Medication value is in milligrams, summary expects grams.
+                summary.register_omega3(value / 1000.0)
 
 
 @dataclass
