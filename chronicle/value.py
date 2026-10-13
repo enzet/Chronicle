@@ -652,6 +652,17 @@ class VitaminB12(Value):
         return f"vitb12: {self.value:g}"
 
 
+@dataclass
+class Alcohol(Value):
+    """Pure alcohol (ethanol) in grams."""
+
+    value: float
+    prefix: ClassVar[str | None] = "alc:"
+
+    def to_command(self) -> str:
+        return f"alc: {self.value:g}"
+
+
 KILO: int = 1000
 
 

@@ -163,6 +163,9 @@ class Summary:
     vitamin_b12: float = 0.0
     """Vitamin B12 consumed in micrograms."""
 
+    alcohol: float = 0.0
+    """Pure alcohol (ethanol) consumed in grams."""
+
     liquid: float = 0.0
     """Liquid consumed in milliliters."""
 
@@ -372,6 +375,10 @@ class Summary:
     def register_vitamin_b12(self, mcg: float) -> None:
         """Register vitamin B12 consumed in micrograms."""
         self.vitamin_b12 += mcg
+
+    def register_alcohol(self, grams: float) -> None:
+        """Register pure alcohol (ethanol) consumed in grams."""
+        self.alcohol += grams
 
     def register_show(self, show: Object) -> None:
         """Register a show was watched."""

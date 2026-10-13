@@ -20,6 +20,7 @@ from chronicle.summary.core import Summary
 from chronicle.time import Timedelta
 from chronicle.value import (
     AddedSugar,
+    Alcohol,
     Calcium,
     Carbohydrates,
     Cost,
@@ -56,6 +57,7 @@ logger: logging.Logger = logging.getLogger(__name__)
 
 PARAMETERS = (
     "added_sugar",
+    "alcohol",
     "calcium",
     "carbohydrates",
     "dairy_saturated_fat",
@@ -272,6 +274,9 @@ class EatEvent(Event):
     vitamin_b12: VitaminB12 | None = None
     """Vitamin B12 in micrograms."""
 
+    alcohol: Alcohol | None = None
+    """Pure alcohol (ethanol) in grams."""
+
     liquid: Liquid | None = None
     """Liquid volume in milliliters."""
 
@@ -312,6 +317,7 @@ class EatEvent(Event):
         .add_class_argument("sodium", Sodium)
         .add_class_argument("vitamin_c", VitaminC)
         .add_class_argument("vitamin_b12", VitaminB12)
+        .add_class_argument("alcohol", Alcohol)
         .add_class_argument("liquid", Liquid)
     )
 
@@ -682,6 +688,9 @@ class DrinkEvent(Event):
     vitamin_b12: VitaminB12 | None = None
     """Vitamin B12 in micrograms."""
 
+    alcohol: Alcohol | None = None
+    """Pure alcohol (ethanol) in grams."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["drink"], "drink")
         .add_object_argument("drink", Drink)
@@ -727,6 +736,7 @@ class DrinkEvent(Event):
         .add_class_argument("sodium", Sodium)
         .add_class_argument("vitamin_c", VitaminC)
         .add_class_argument("vitamin_b12", VitaminB12)
+        .add_class_argument("alcohol", Alcohol)
     )
 
     @override

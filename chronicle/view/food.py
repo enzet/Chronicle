@@ -13,6 +13,7 @@ MACROS: list[tuple[str, str, str]] = [
     ("fiber", "Fiber", "g"),
     ("sugar", "Sugar", "g"),
     ("omega3", "Omega-3", "g"),
+    ("alcohol", "Alcohol", "g"),
 ]
 
 MICROS: list[tuple[str, str, str]] = [

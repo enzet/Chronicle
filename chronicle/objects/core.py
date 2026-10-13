@@ -20,6 +20,7 @@ from chronicle.time import Moment, Timedelta
 from chronicle.value import (
     OSM,
     AddedSugar,
+    Alcohol,
     Calcium,
     Carbohydrates,
     Cost,
@@ -1101,6 +1102,7 @@ class Drink(Object):
     sodium: Sodium | None = None
     vitamin_c: VitaminC | None = None
     vitamin_b12: VitaminB12 | None = None
+    alcohol: Alcohol | None = None
 
     @classmethod
     def from_value(cls, value: str) -> Self:
@@ -1143,6 +1145,7 @@ class Drink(Object):
         .add_class_argument("sodium", Sodium)
         .add_class_argument("vitamin_c", VitaminC)
         .add_class_argument("vitamin_b12", VitaminB12)
+        .add_class_argument("alcohol", Alcohol)
     )
 
 
@@ -1178,6 +1181,7 @@ class Dish(Object):
     sodium: Sodium | None = None
     vitamin_c: VitaminC | None = None
     vitamin_b12: VitaminB12 | None = None
+    alcohol: Alcohol | None = None
     liquid: Liquid | None = None
 
     def to_string(self) -> str:
@@ -1225,5 +1229,6 @@ class Dish(Object):
         .add_class_argument("sodium", Sodium)
         .add_class_argument("vitamin_c", VitaminC)
         .add_class_argument("vitamin_b12", VitaminB12)
+        .add_class_argument("alcohol", Alcohol)
         .add_class_argument("liquid", Liquid)
     )
