@@ -213,10 +213,14 @@ class Thing(Object):
         )
         .add(Argument("temperature", prefix="temp:"))
         .add(
+            # Accepts `retired`, `retired:<date>`, and `retired: <date>`. The
+            # date is not stored.
             Argument(
                 "retired",
-                patterns=[re.compile("retired")],
+                prefix="retired:",
+                patterns=[re.compile(r"retired(:\S+)?")],
                 extractors=[lambda _: True],
+                loader=lambda _value, _objects: True,
             )
         )
         .add(

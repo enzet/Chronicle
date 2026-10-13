@@ -12,12 +12,12 @@ import math
 import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from html import escape
 from pathlib import Path
 from typing import Literal, cast
 
-from chronicle.objects.core import Book
+from chronicle.objects.core import Book, Medication
 from chronicle.settings import Settings
 from chronicle.summary.core import Summary
 from chronicle.timeline import Timeline
@@ -38,11 +38,15 @@ from chronicle.view.graph import (
     metric_color,
 )
 from chronicle.view.sport import SportViewer
+from chronicle.view.travel import CountryDays, count_days_by_place
+from chronicle.view.weight import UNDERWEIGHT_BMI, WeightViewer
 
 _RUSSIAN = Language.from_json("ru")
 _ENGLISH = Language.from_json("en")
 _KNOWN_LANGUAGES = {_RUSSIAN, _ENGLISH}
 DAY_THRESHOLD: int = 5
+_BOOKSHELF_DAYS: int = 365
+"""Books finished within this number of days are put on the bookshelf."""
 
 
 local_timezone = datetime.now().astimezone().tzinfo
@@ -96,7 +100,10 @@ class DashboardData:
     timestamp: str
     metrics: dict[str, MetricsSection]
     finished_books: list[tuple[datetime, Book]]
-    """Books finished in the current year with their finish days."""
+    """Books finished in the last 365 days with their finish days."""
+
+    finished_books_this_year: list[tuple[datetime, Book]]
+    """Books finished in the current calendar year with their finish days."""
 
     def __init__(self, timeline: Timeline, settings: Settings) -> None:
         """Extract dashboard data from the timeline."""
@@ -158,8 +165,9 @@ class DashboardData:
             return None
 
         finished: dict[Book, datetime] = {}
+        finished_since: datetime = today_start - timedelta(days=_BOOKSHELF_DAYS)
         for i, (day, _, summary) in enumerate(days):
-            if day.year == today_start.year:
+            if day > finished_since:
                 for book in summary.finished_books:
                     finished[book] = day
             for metric_id in ids_to_extract:
@@ -298,6 +306,11 @@ class DashboardData:
             ((day, book) for book, day in finished.items()),
             key=lambda x: x[0],
         )
+        self.finished_books_this_year = [
+            (day, book)
+            for day, book in self.finished_books
+            if day.year == today_start.year
+        ]
         self.timestamp = now.isoformat()
 
     def get_metrics(self) -> list[MetricData]:
@@ -389,6 +402,7 @@ _EXTRACTORS: dict[str, Callable[[Summary], float]] = {
     "vitamin_c": lambda s: s.vitamin_c,
     "vitamin_d": lambda s: s.vitamin_d,
     "vitamin_b12": lambda s: s.vitamin_b12,
+    "alcohol": lambda s: s.alcohol,
     "liquid": lambda s: s.liquid,
     "muscle_chest/upper": lambda s: float(
         s.muscle_groups.get("chest/upper", 0)
@@ -1161,15 +1175,313 @@ def _bookshelf_html(finished: list[tuple[datetime, Book]]) -> str:
             f"{_title_lines_html(number, pages)}</span>"
         )
 
-    year: int = finished[-1][0].year
     return (
         '<section class="card section bookshelf">'
-        f"<h2>Bookshelf {year}"
+        "<h2>Bookshelf of the last year"
         f'<span class="score num muted">{len(finished)} books</span></h2>'
         + "".join(
             f'<div class="shelf">{"".join(spines)}</div>' for spines in shelves
         )
         + "</section>"
+    )
+
+
+_EXPIRES_SOON_DAYS: int = 90
+"""Medications expiring sooner than this are highlighted."""
+_DAYS_PER_MONTH: float = 30.44
+_DAYS_PER_YEAR: float = 365.25
+
+
+def current_medications(
+    timeline: Timeline,
+) -> list[tuple[Medication, datetime]]:
+    """Return medications in use with the end of their expiration period.
+
+    Retired medications are skipped. If expiration is given as a month, the
+    medication is considered valid until the end of that month. Medications
+    are sorted by expiration, soonest first.
+    """
+    result: list[tuple[Medication, datetime]] = [
+        (thing, upper)
+        for thing in timeline.objects.objects.values()
+        if (
+            isinstance(thing, Medication)
+            and not thing.retired
+            and thing.expired is not None
+            and (upper := thing.expired.get_upper()) is not None
+        )
+    ]
+    return sorted(result, key=lambda x: x[1])
+
+
+def _expiration_date(medication: Medication) -> str:
+    """Format expiration with the precision it was given with."""
+    moment = medication.expired
+    if moment is None or moment.year is None:
+        return ""
+    if moment.month is None:
+        return f"{moment.year:04d}"
+    if moment.day is None:
+        return f"{moment.year:04d}-{moment.month:02d}"
+    return f"{moment.year:04d}-{moment.month:02d}-{moment.day:02d}"
+
+
+def _humanize_days(days: float) -> str:
+    days = abs(days)
+    if days < 2 * _DAYS_PER_MONTH:
+        return f"{days:.0f} d"
+    if days < 2 * _DAYS_PER_YEAR:
+        return f"{days / _DAYS_PER_MONTH:.0f} mo"
+    return f"{days / _DAYS_PER_YEAR:.1f} y"
+
+
+def _expires_in(days: float) -> str:
+    if days < 0:
+        return f"expired {_humanize_days(days)} ago"
+    return f"in {_humanize_days(days)}"
+
+
+def _medications_html(
+    medications: list[tuple[Medication, datetime]], now: datetime
+) -> str:
+    """Return a card with current medications and their expiration."""
+    if not medications:
+        return ""
+    rows: list[str] = []
+    expired_count: int = 0
+    for medication, upper in medications:
+        days: float = (upper - now).total_seconds() / 86400
+        color: str = ""
+        if days < 0:
+            expired_count += 1
+            color = r_color(0.0)
+        elif days < _EXPIRES_SOON_DAYS:
+            color = r_color(1.0)
+        style = f' style="color:{color}"' if color else ""
+        title = escape(medication.title or medication.id or "")
+        storage = (
+            f"{title} · store at {escape(medication.temperature)}"
+            if medication.temperature
+            else title
+        )
+        dot: str = medication.color.hex_l if medication.color else "#8e8e93"
+        rows.append(
+            f'<div class="row"><span class="label" title="{storage}">'
+            f'<i style="background:{dot}"></i>{title}</span>'
+            f'<span class="today num"{style}>{_expires_in(days)}</span></div>'
+        )
+    summary: str = (
+        f"{expired_count} expired"
+        if expired_count
+        else f"{len(medications)} items"
+    )
+    return (
+        '<section class="card section medications"'
+        ' style="--cols:minmax(0, 1fr) 124px">'
+        f'<h2>Medications<span class="score num muted">{summary}</span></h2>'
+        f"{''.join(rows)}</section>"
+    )
+
+
+_WEIGHT_DAYS: int = 365
+"""Period shown on the weight chart."""
+_WEIGHT_WINDOWS: tuple[int, int] = (14, 30)
+"""Moving average windows in days: short and long."""
+
+
+@dataclass
+class WeightData:
+    """Body weight measurements with moving averages."""
+
+    points: list[tuple[datetime, float]]
+    """Measurements in kilograms, sorted by time."""
+
+    short: list[tuple[datetime, float]]
+    """Moving average with the short window."""
+
+    long: list[tuple[datetime, float]]
+    """Moving average with the long window."""
+
+    underweight: float | None
+    """Mass in kilograms that corresponds to the underweight BMI."""
+
+    height: float | None
+    """Height in meters."""
+
+    def __init__(
+        self, timeline: Timeline, settings: Settings, now: datetime
+    ) -> None:
+        start: datetime = now - timedelta(days=_WEIGHT_DAYS)
+        self.points = [
+            (moment, value)
+            for moment, value in WeightViewer(timeline, settings).collect()
+            if moment >= start
+        ]
+        self.short, self.long = (
+            WeightViewer.moving_average(self.points, window)
+            for window in _WEIGHT_WINDOWS
+        )
+        height = settings.get("height")
+        self.height = float(height) / 100 if height else None
+        self.underweight = (
+            UNDERWEIGHT_BMI * self.height**2 if self.height else None
+        )
+
+    def bmi(self) -> float | None:
+        """Return BMI for the latest long moving average."""
+        if not self.long or not self.height:
+            return None
+        return self.long[-1][1] / self.height**2
+
+
+def _weight_html(weight: WeightData, now: datetime) -> str:
+    """Return a card with the weight chart.
+
+    Dots are measurements, lines are moving averages, the dashed line is the
+    underweight limit.
+    """
+    if len(weight.points) < 2:  # noqa: PLR2004
+        return ""
+
+    width, height = 400.0, 150.0
+    left, right, top, bottom = 24.0, 398.0, 6.0, 132.0
+
+    values: list[float] = [value for _, value in weight.points]
+    if weight.underweight is not None:
+        values.append(weight.underweight)
+    low: float = math.floor(min(values) - 0.5)
+    high: float = math.ceil(max(values) + 0.5)
+    start: datetime = weight.points[0][0]
+    period: float = max(1.0, (now - start).total_seconds())
+
+    def x(moment: datetime) -> float:
+        return left + (moment - start).total_seconds() / period * (right - left)
+
+    def y(value: float) -> float:
+        return bottom - (value - low) / (high - low) * (bottom - top)
+
+    def line(points: list[tuple[datetime, float]], style: str) -> str:
+        coordinates = " ".join(f"{x(t):.1f},{y(v):.1f}" for t, v in points)
+        return f'<polyline points="{coordinates}" fill="none" {style}/>'
+
+    step: int = max(1, round((high - low) / 4))
+    parts: list[str] = [
+        f'<svg class="weight" viewBox="0 0 {width:.0f} {height:.0f}">'
+    ]
+    parts += [
+        f'<line x1="{left}" x2="{right}" y1="{y(tick):.1f}"'
+        f' y2="{y(tick):.1f}" stroke="var(--sep)"/>'
+        f'<text x="{left - 5}" y="{y(tick) + 3:.1f}" text-anchor="end">'
+        f"{tick}</text>"
+        for tick in range(int(low), int(high) + 1, step)
+    ]
+    if weight.underweight is not None:
+        limit = y(weight.underweight)
+        parts.append(
+            f'<line x1="{left}" x2="{right}" y1="{limit:.1f}" y2="{limit:.1f}"'
+            f' stroke="{r_color(0.0)}" stroke-dasharray="3 3"/>'
+            f'<text x="{left + 3}" y="{limit - 3:.1f}"'
+            f' style="fill:{r_color(0.0)}">BMI {UNDERWEIGHT_BMI}</text>'
+        )
+    parts += [
+        f'<circle cx="{x(t):.1f}" cy="{y(v):.1f}" r="1.6" class="dot"/>'
+        for t, v in weight.points
+    ]
+    parts.append(
+        line(
+            weight.short,
+            'stroke="var(--link)" stroke-width="1.2" opacity="0.45"',
+        )
+    )
+    parts.append(
+        line(
+            weight.long,
+            'stroke="var(--link)" stroke-width="1.75" stroke-linejoin="round"',
+        )
+    )
+    parts.append(
+        f'<text x="{left}" y="{height - 4}">{start:%b %-d}</text>'
+        f'<text x="{right}" y="{height - 4}" text-anchor="end">'
+        f"{now:%b %-d}</text></svg>"
+    )
+
+    latest: float = weight.points[-1][1]
+    bmi: float | None = weight.bmi()
+    summary: str = f"{latest:.1f} kg" + (
+        f" · BMI {bmi:.1f}" if bmi is not None else ""
+    )
+    short, long = _WEIGHT_WINDOWS
+    return (
+        '<section class="card section">'
+        f'<h2>Weight<span class="score num muted">{summary}</span></h2>'
+        f"{''.join(parts)}"
+        '<div class="legend"><span><i class="dot"></i>measurement</span>'
+        f'<span><i class="short"></i>{short}-day average</span>'
+        f'<span><i class="long"></i>{long}-day average</span></div>'
+        "</section>"
+    )
+
+
+def _days_bar(days: int, total: int, opacity: float) -> str:
+    return (
+        '<span class="days-bar"><span style="width:'
+        f'{days / total * 100:.1f}%;opacity:{opacity}"></span></span>'
+    )
+
+
+def _year_so_far(now: datetime) -> tuple[date, date]:
+    """Return the first day of the current calendar year and the current day."""
+    today: date = (now - timedelta(hours=DAY_THRESHOLD)).date()
+    return date(today.year, 1, 1), today
+
+
+def _places_html(places: list[CountryDays], start: date, end: date) -> str:
+    """Return a card with days spent in countries and cities in the period.
+
+    A day is counted for every place visited on that day, so numbers may add
+    up to more than the number of days in the period.
+    """
+    if not places:
+        return ""
+    year: int = start.year
+    total: int = (end - start).days + 1
+    rows: list[str] = []
+    city_count: int = 0
+    for country in places:
+        days = len(country.dates)
+        cities = sorted(
+            country.cities.items(), key=lambda x: (-len(x[1]), x[0])
+        )
+        city_count += len(cities)
+        # A country with one city where all the days were spent needs no
+        # breakdown, the city is shown next to the country.
+        only_city: str | None = None
+        if len(cities) == 1 and len(cities[0][1]) == days:
+            only_city = cities[0][0]
+        label: str = escape(country.country)
+        if only_city and only_city != country.country:
+            label += f' <span class="muted">{escape(only_city)}</span>'
+        rows.append(
+            f'<div class="row"><span class="label">{label}</span>'
+            f"{_days_bar(days, total, 1.0)}"
+            f'<span class="today num">{days}<small> d</small></span></div>'
+        )
+        if only_city:
+            continue
+        rows += [
+            f'<div class="row city"><span class="label muted">{escape(city)}'
+            f"</span>{_days_bar(len(dates), total, 0.4)}"
+            f'<span class="today num muted">{len(dates)}<small> d</small>'
+            "</span></div>"
+            for city, dates in cities
+        ]
+    return (
+        '<section class="card section places"'
+        ' style="--cols:minmax(0, 1fr) minmax(60px, 120px) 48px">'
+        f"<h2>Places in {year}"
+        f'<span class="score num muted">{len(places)} countries · '
+        f"{city_count} cities</span></h2>"
+        f"{''.join(rows)}</section>"
     )
 
 
@@ -1233,6 +1545,15 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
             f'<span class="title">Needs attention</span>{chips}</div>'
         )
 
+    now: datetime = datetime.fromisoformat(data.timestamp)
+    medications_html: str = _medications_html(
+        current_medications(timeline), now
+    )
+    weight_html: str = _weight_html(WeightData(timeline, settings, now), now)
+    year_start, today = _year_so_far(now)
+    places_html: str = _places_html(
+        count_days_by_place(timeline, year_start, today), year_start, today
+    )
     css: str = DASHBOARD_CSS_PATH.read_text(encoding="utf-8")
     script: str = DASHBOARD_JS_PATH.read_text(encoding="utf-8")
     references: str = (
@@ -1251,14 +1572,15 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
         "<title>Dashboard</title>\n"
         f"<style>\n{css}</style>\n</head>\n<body>\n<main>\n"
         f'<div class="sections">{"".join(sections)}'
-        f"{_bookshelf_html(data.finished_books)}</div>\n"
+        f"{_bookshelf_html(data.finished_books)}"
+        f"{medications_html}{weight_html}{places_html}</div>\n"
         f"{attention_html}\n"
         f'<div class="overview">{"".join(tiles)}</div>\n'
         f"{references}\n"
         f"</main>\n<script>\n{script}</script>\n</body>\n</html>"
     )
     # Temporary removed:
-    #   - `_books_html(data.finished_books)`.
+    #   - `_books_html(data.finished_books_this_year)`.
 
 
 _STATUS_WORDS: list[tuple[float, str]] = [(1.0, "bad"), (2.0, "warning")]
@@ -1437,10 +1759,97 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
             )
         lines += [f"## {section.label}", "", _markdown_table(header, rows), ""]
 
-    if data.finished_books:
-        year = data.finished_books[-1][0].year
+    year_start, today = _year_so_far(now)
+    places = count_days_by_place(timeline, year_start, today)
+    if places:
+        lines += [
+            f"## Places in {year_start.year}",
+            "",
+            f"Days spent in each country and city from {year_start} to {today}"
+            f" ({(today - year_start).days + 1} days). A day is counted for"
+            " every place visited on that day, so travel days are counted for"
+            " both places.",
+            "",
+            _markdown_table(
+                ["Country", "City", "Days"],
+                [
+                    row
+                    for country in places
+                    for row in [
+                        [country.country, "(all)", str(len(country.dates))],
+                        *(
+                            [country.country, city, str(len(dates))]
+                            for city, dates in sorted(
+                                country.cities.items(),
+                                key=lambda x: (-len(x[1]), x[0]),
+                            )
+                        ),
+                    ]
+                ],
+            ),
+            "",
+        ]
+
+    weight = WeightData(timeline, settings, now)
+    if weight.points:
+        latest_time, latest = weight.points[-1]
+        month_ago = [
+            value
+            for moment, value in weight.long
+            if moment <= latest_time - timedelta(days=30)
+        ]
+        short, long = _WEIGHT_WINDOWS
+        weight_rows: list[list[str]] = [
+            ["Latest measurement", f"{latest:.1f} kg ({latest_time:%Y-%m-%d})"],
+            [f"{short}-day average", f"{weight.short[-1][1]:.1f} kg"],
+            [f"{long}-day average", f"{weight.long[-1][1]:.1f} kg"],
+        ]
+        if month_ago:
+            weight_rows.append(
+                [f"{long}-day average 30 days ago", f"{month_ago[-1]:.1f} kg"]
+            )
+        if (bmi := weight.bmi()) is not None:
+            weight_rows.append(["BMI", f"{bmi:.1f}"])
+        if weight.underweight is not None:
+            weight_rows.append(
+                [
+                    f"Underweight limit (BMI {UNDERWEIGHT_BMI})",
+                    f"{weight.underweight:.1f} kg",
+                ]
+            )
+        lines += [
+            "## Weight",
+            "",
+            _markdown_table(["Measure", "Value"], weight_rows),
+            "",
+        ]
+
+    medications = current_medications(timeline)
+    if medications:
+        lines += [
+            "## Medications",
+            "",
+            "Medications in use, soonest expiration first.",
+            "",
+            _markdown_table(
+                ["Medication", "Expires", "Status", "Storage temperature"],
+                [
+                    [
+                        medication.title or medication.id or "",
+                        _expiration_date(medication),
+                        _expires_in((upper - now).total_seconds() / 86400),
+                        medication.temperature or "",
+                    ]
+                    for medication, upper in medications
+                ],
+            ),
+            "",
+        ]
+
+    if books := data.finished_books_this_year:
+        year = books[-1][0].year
         lines += [f"## Books finished in {year}", ""]
-        has_authors: bool = any(book.author for _, book in data.finished_books)
+        has_authors: bool = any(book.author for _, book in books)
         lines.append(
             _markdown_table(
                 [
@@ -1456,7 +1865,7 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
                         *([book.author or ""] if has_authors else []),
                         _book_pages(book),
                     ]
-                    for finished, book in data.finished_books
+                    for finished, book in books
                 ],
             )
         )

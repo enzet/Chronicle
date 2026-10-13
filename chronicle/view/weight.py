@@ -3,13 +3,11 @@
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from matplotlib import pyplot as plt
-
 from chronicle.event.common import WeightEvent
 from chronicle.settings import Settings
 from chronicle.timeline import Timeline
 
-_UNDERWEIGHT_BMI: float = 18.5
+UNDERWEIGHT_BMI: float = 18.5
 
 
 class WeightViewer:
@@ -21,7 +19,8 @@ class WeightViewer:
         self.timeline = timeline
         self.settings = settings
 
-    def _collect(self) -> list[tuple[datetime, float]]:
+    def collect(self) -> list[tuple[datetime, float]]:
+        """Return all weight measurements in kilograms, sorted by time."""
         return sorted(
             (e.time.get_moment(), e.mass.value)
             for e in self.timeline.events
@@ -29,9 +28,10 @@ class WeightViewer:
         )
 
     @staticmethod
-    def _moving_average(
+    def moving_average(
         points: list[tuple[datetime, float]], window_days: int
     ) -> list[tuple[datetime, float]]:
+        """Return centered moving average for every measurement."""
         result: list[tuple[datetime, float]] = []
         half = timedelta(days=window_days / 2)
         for moment, _ in points:
@@ -41,7 +41,9 @@ class WeightViewer:
 
     def plot(self, path: Path | None = None, window_days: int = 30) -> None:
         """Plot weight dots and moving-average line."""
-        points = self._collect()
+        from matplotlib import pyplot as plt
+
+        points = self.collect()
         if not points:
             return
 
@@ -66,7 +68,7 @@ class WeightViewer:
         for i, (window, (color, linewidth)) in enumerate(
             sorted(averages.items())
         ):
-            avg = self._moving_average(points, window)
+            avg = self.moving_average(points, window)
             ax.plot(
                 [t for t, _ in avg],
                 [v for _, v in avg],
@@ -77,7 +79,7 @@ class WeightViewer:
             )
         if self.settings is not None:
             height_m = float(self.settings.get("height", 170)) / 100
-            underweight_mass = _UNDERWEIGHT_BMI * height_m**2
+            underweight_mass = UNDERWEIGHT_BMI * height_m**2
             ax.axhline(
                 underweight_mass,
                 color="#FF0000",
