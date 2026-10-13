@@ -360,6 +360,16 @@ def test_project_parse() -> None:
     assert objects["linux"].language == ProgrammingLanguage("c")
 
 
+def test_thing_parse_rose_color() -> None:
+    """Rose is not a web color name, but is supported as a thing color."""
+    timeline = parse("thing @scarf = rose Scarf")
+    scarf = timeline.objects.objects["scarf"]
+    assert isinstance(scarf, Thing)
+    assert scarf.name == "Scarf"
+    assert scarf.color is not None
+    assert scarf.color.hex_l == "#ffbbbb"
+
+
 # Place subclasses.
 
 

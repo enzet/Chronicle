@@ -64,9 +64,12 @@ COLOR_PATTERN = re.compile(
     r"(red|darkred|lightred|"
     r"green|darkgreen|lightgreen|"
     r"blue|darkblue|lightblue|"
-    r"yellow|brown|violet|"
+    r"yellow|brown|violet|rose|"
     r"black|white|grey|gray|lightgrey|lightgray|darkgrey|darkgray)"
 )
+
+CUSTOM_COLORS: dict[str, str] = {"rose": "#ffbbbb"}
+"""Colors that are not web color names."""
 
 
 def camel_to_snake(name: str) -> str:
@@ -227,7 +230,7 @@ class Thing(Object):
             Argument(
                 "color",
                 patterns=[COLOR_PATTERN],
-                loader=lambda value, _: Color(value),
+                loader=lambda value, _: Color(CUSTOM_COLORS.get(value, value)),
             )
         )
     )
