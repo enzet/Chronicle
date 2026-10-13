@@ -340,6 +340,20 @@ class Mountain(Place):
 
 
 @dataclass
+class Lake(Place):
+    """A lake."""
+
+    arguments: ClassVar[Arguments] = Place.arguments.replace(["lake"], "lake")
+
+
+@dataclass
+class Sea(Place):
+    """A sea."""
+
+    arguments: ClassVar[Arguments] = Place.arguments.replace(["sea"], "sea")
+
+
+@dataclass
 class Airport(Place):
     """An airport."""
 

@@ -18,6 +18,7 @@ from chronicle.objects.core import (
     Concert,
     Country,
     Dish,
+    Lake,
     Mountain,
     Object,
     Objects,
@@ -26,6 +27,7 @@ from chronicle.objects.core import (
     Place,
     Podcast,
     Project,
+    Sea,
     Service,
     Standup,
     Thing,
@@ -378,6 +380,17 @@ def test_mountain_parse() -> None:
     assert isinstance(objects["everest"], Mountain)
     assert objects["everest"].name == "Everest"
     assert objects["everest"].height == 8849.0  # noqa: PLR2004
+
+
+def test_lake_and_sea_parse() -> None:
+    """Parsing lake and sea declarations registers them as places."""
+    timeline = parse("lake @sevan = Sevan lat: 40.3 lon: 45.3\nsea @red = Red")
+    objects = timeline.objects.objects
+    assert isinstance(objects["sevan"], Lake)
+    assert objects["sevan"].name == "Sevan"
+    assert objects["sevan"].latitude == 40.3  # noqa: PLR2004
+    assert isinstance(objects["red"], Sea)
+    assert objects["red"].name == "Red"
 
 
 def test_airport_parse() -> None:
