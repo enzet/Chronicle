@@ -17,7 +17,9 @@ from html import escape
 from pathlib import Path
 from typing import Literal, cast
 
-from chronicle.objects.core import Book, Medication
+from colour import Color
+
+from chronicle.objects.core import Book, Medication, Service
 from chronicle.settings import Settings
 from chronicle.summary.core import Summary
 from chronicle.timeline import Timeline
@@ -36,6 +38,12 @@ from chronicle.view.graph import (
     discrete_color,
     make_ema,
     metric_color,
+)
+from chronicle.view.language import (
+    SECONDS_IN_HOUR,
+    LanguageLearningViewer,
+    LanguageMethodServiceData,
+    methods,
 )
 from chronicle.view.sport import SportViewer
 from chronicle.view.travel import CountryDays, count_days_by_place
@@ -1485,6 +1493,170 @@ def _places_html(places: list[CountryDays], start: date, end: date) -> str:
     )
 
 
+_LANGUAGE_MIN_HOURS: float = 1.0
+"""Languages with less total time are not shown."""
+_LANGUAGE_COLLAPSED_HOURS: float = 100.0
+"""Languages with less total time are collapsed by default."""
+
+
+def _text_on(color: Color) -> str:
+    """Return readable text color on the background color."""
+    luminance: float = (
+        0.299 * color.red + 0.587 * color.green + 0.114 * color.blue
+    )
+    return "#1d1d1f" if luminance > 0.6 else "#ffffff"  # noqa: PLR2004
+
+
+def language_data(timeline: Timeline) -> LanguageMethodServiceData:
+    """Return all-time language learning data for not native languages."""
+    summary: Summary = timeline.get_summary()
+    languages: set[Language] = {
+        language
+        for language in (
+            set(summary.listen)
+            | set(summary.read)
+            | set(summary.watch)
+            | set(summary.learn_language)
+        )
+        if language and language not in _KNOWN_LANGUAGES
+    }
+    return LanguageLearningViewer(timeline).construct_data(None, languages)
+
+
+def _shown_languages(data: LanguageMethodServiceData) -> list[Language]:
+    """Return languages with enough time, the most studied first."""
+    return [
+        language
+        for language in reversed(data.get_languages())
+        if data.totals[language] / SECONDS_IN_HOUR >= _LANGUAGE_MIN_HOURS
+    ]
+
+
+def _format_hours(seconds: float) -> str:
+    minutes: int = round(seconds / 60)
+    return f"{minutes // 60}:{minutes % 60:02d}"
+
+
+def _languages_html(data: LanguageMethodServiceData) -> str:
+    """Return a full-width card with time spent on each language.
+
+    The upper bar is split by services, the lower one by methods. Bar lengths
+    share one scale.
+    """
+    languages: list[Language] = _shown_languages(data)
+    if not languages:
+        return ""
+    top: float = max(data.totals[language] for language in languages)
+
+    def width(seconds: float) -> str:
+        """Return CSS width of a segment proportional to its time.
+
+        Gaps between segments are drawn inside segments, so bar lengths are
+        exactly proportional to time.
+        """
+        return f"{seconds / top * 100:.3f}%"
+
+    def segment(
+        seconds: float, color: Color, name: str, method: str | None
+    ) -> str:
+        """Return a segment of a service bar."""
+        duration: str = _format_hours(seconds)
+        title: str = escape(
+            f"{name} · {method} · {duration}"
+            if method
+            else f"{name} · {duration}"
+        )
+        label: str = ""
+        if method is not None:
+            label = (
+                f'<span data-long="{escape(name)}, {duration}"'
+                f' data-short="{escape(name)}"></span>'
+            )
+        return (
+            f'<span style="width:{width(seconds)};background:{color.hex_l};'
+            f'color:{_text_on(color)}" title="{title}">{label}</span>'
+        )
+
+    rows: list[str] = []
+    for language in languages:
+        services: list[str] = []
+        method_bars: list[str] = []
+        for method in methods:
+            by_service = data.data[language][method]
+            service_seconds: list[tuple[Service, float]] = [
+                (service, seconds)
+                for service, seconds in sorted(
+                    by_service.items(), key=lambda x: -x[1]
+                )
+                if seconds
+            ]
+            if not service_seconds:
+                continue
+            method_bars.append(
+                f'<span style="width:'
+                f"{width(sum(seconds for _, seconds in service_seconds))};"
+                f'background:{method.color.hex_l}" title="'
+                f"{escape(method.name)} · "
+                f'{_format_hours(sum(by_service.values()))}"></span>'
+            )
+            for service, seconds in service_seconds:
+                name: str = (
+                    service.name
+                    if service.name and service.id != "unknown"
+                    else method.name
+                )
+                services.append(
+                    segment(
+                        seconds,
+                        service.color or method.color,
+                        name,
+                        method.name,
+                    )
+                )
+        rows.append(
+            '<div class="language">'
+            f'<span class="label">{escape(language.to_string())}'
+            f'<span class="muted num">'
+            f"{_format_hours(data.totals[language])}</span></span>"
+            f'<span class="bars"><span class="services">{"".join(services)}'
+            f'</span><span class="methods">{"".join(method_bars)}</span>'
+            "</span></div>"
+        )
+
+    # Languages are sorted by time, the rest of them are collapsed.
+    shown_count: int = sum(
+        data.totals[language] / SECONDS_IN_HOUR >= _LANGUAGE_COLLAPSED_HOURS
+        for language in languages
+    )
+    collapsed: str = ""
+    if hidden := languages[shown_count:]:
+        hidden_hours: float = (
+            sum(data.totals[language] for language in hidden) / SECONDS_IN_HOUR
+        )
+        collapsed = (
+            '<details class="more-languages"><summary>'
+            f"{len(hidden)} more language{'s' if len(hidden) != 1 else ''}"
+            f" under {_LANGUAGE_COLLAPSED_HOURS:g} h"
+            f'<span class="muted num"> · {hidden_hours:.0f} h</span>'
+            f"</summary>{''.join(rows[shown_count:])}</details>"
+        )
+
+    legend: str = "".join(
+        f'<span><i style="background:{method.color.hex_l}"></i>'
+        f"{escape(method.name)}</span>"
+        for method in methods
+    )
+    total: float = sum(data.totals[language] for language in languages)
+    return (
+        '<section class="card section languages">'
+        "<h2>Languages"
+        f'<span class="score num muted">all time · '
+        f"{total / SECONDS_IN_HOUR:.0f} h</span></h2>"
+        f'<div class="legend">{legend}</div>'
+        f"{''.join(rows[:shown_count])}{collapsed}</section>"
+    )
+
+
 def _reference_html(title: str, content: str, *, open_: bool = False) -> str:
     return (
         f'<details class="card reference"{" open" if open_ else ""}>'
@@ -1554,6 +1726,7 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
     places_html: str = _places_html(
         count_days_by_place(timeline, year_start, today), year_start, today
     )
+    languages_html: str = _languages_html(language_data(timeline))
     css: str = DASHBOARD_CSS_PATH.read_text(encoding="utf-8")
     script: str = DASHBOARD_JS_PATH.read_text(encoding="utf-8")
     references: str = (
@@ -1574,6 +1747,7 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
         f'<div class="sections">{"".join(sections)}'
         f"{_bookshelf_html(data.finished_books)}"
         f"{medications_html}{weight_html}{places_html}</div>\n"
+        f"{languages_html}\n"
         f"{attention_html}\n"
         f'<div class="overview">{"".join(tiles)}</div>\n'
         f"{references}\n"
@@ -1785,6 +1959,38 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
                             )
                         ),
                     ]
+                ],
+            ),
+            "",
+        ]
+
+    languages_data = language_data(timeline)
+    if shown := _shown_languages(languages_data):
+        lines += [
+            "## Languages",
+            "",
+            "All-time hours spent on languages other than native, by method"
+            f" (languages with less than {_LANGUAGE_MIN_HOURS:g} h are"
+            " omitted).",
+            "",
+            _markdown_table(
+                ["Language", "Total", *(method.name for method in methods)],
+                [
+                    [
+                        language.to_string(),
+                        _format_hours(languages_data.totals[language]),
+                        *(
+                            _format_hours(
+                                sum(
+                                    languages_data.data[language][
+                                        method
+                                    ].values()
+                                )
+                            )
+                            for method in methods
+                        ),
+                    ]
+                    for language in shown
                 ],
             ),
             "",

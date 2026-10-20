@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 from colour import Color
-from matplotlib import pyplot as plt
 from rich import box
 from rich.console import Console
 from rich.table import Table
@@ -449,6 +448,7 @@ class LanguageLearningViewer:
         interval: int = 0,
     ) -> None:
         """Plot language learning progress."""
+        from matplotlib import pyplot as plt
 
         # Set fonts in matplotlib.
         if languages is None:
@@ -598,6 +598,7 @@ class LanguageLearningViewer:
         total_threshold: float = 0.0,
     ) -> None:
         """Plot language learning progress as a bar chart."""
+        from matplotlib import pyplot as plt
 
         mode: str = "color"
 

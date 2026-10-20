@@ -212,3 +212,39 @@ svg.weight .dot { fill: var(--muted); opacity: .55; }
 }
 .places .city { border-top: none; min-height: 20px; padding: 0; }
 .places .city .label { padding-left: 14px; font-size: 12px; }
+
+.languages { margin-bottom: 12px; }
+.languages .legend { padding-top: 0; }
+.languages .legend i { width: 8px; height: 8px; border-radius: 2px; }
+.language {
+  display: grid; grid-template-columns: 110px minmax(0, 1fr); column-gap: 10px;
+  align-items: center; padding: 4px 0; border-top: 1px solid var(--sep);
+}
+.language .label { display: flex; flex-direction: column; line-height: 1.2; }
+.language .label .num { font-size: 11px; }
+.language .bars { display: flex; flex-direction: column; gap: 2px; }
+.language .services, .language .methods { display: flex; }
+/* Gaps are drawn inside segments to keep lengths proportional to time. */
+.language .services > span, .language .methods > span {
+  flex: none; overflow: hidden; border-radius: 2px;
+  box-shadow: inset -1px 0 0 var(--card);
+}
+.language .services > span {
+  height: 18px; font-size: 11px; line-height: 18px; text-align: center;
+  white-space: nowrap;
+}
+.language .methods > span { height: 4px; }
+/* Margins are on the label: segment widths must stay proportional. */
+/* The right padding includes the 1-pixel gap drawn inside the segment. */
+.language .services > span > span { display: block; padding: 0 7px 0 6px; }
+
+.more-languages > summary {
+  cursor: pointer; list-style: none; padding: 6px 0 2px; font-size: 12px;
+  color: var(--link); border-top: 1px solid var(--sep);
+}
+.more-languages > summary::-webkit-details-marker { display: none; }
+.more-languages > summary::after {
+  content: "›"; display: inline-block; margin-left: 6px;
+  transition: transform .15s;
+}
+.more-languages[open] > summary::after { transform: rotate(90deg); }
