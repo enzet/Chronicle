@@ -604,6 +604,21 @@ class BarbellBenchPressEvent(
 
 
 @dataclass
+class ChestPressEvent(
+    ExerciseEvent,
+    command="chest_press",
+    muscle_groups={
+        "chest/mid": 0.65,
+        "arms/triceps": 0.25,
+        "shoulders/front": 0.1,
+    },
+    equipment={"chest_press_machine"},
+    kcal_per_kg_rep=0.049,  # ROM ~0.4 m
+):
+    """Event representing chest press machine exercise."""
+
+
+@dataclass
 class DeclineSitUpsEvent(
     ExerciseEvent,
     command="decline_sit_ups",
