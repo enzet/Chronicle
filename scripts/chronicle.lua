@@ -275,7 +275,26 @@ function M.repeat_task(event, current_date)
                 break
             end
             if os_date == next_date then
-                found_line_number = i + 2
+                -- Find the end of the day: the next date line or the end of
+                -- the file.
+                local day_end = #lines + 1
+                for j = i + 1, #lines do
+                    if lines[j]:match("^%d%d%d%d%-%d%d%-%d%d$") then
+                        day_end = j
+                        break
+                    end
+                end
+                -- Skip trailing empty lines to insert after the last event.
+                local last = day_end - 1
+                while last > i and lines[last]:match("^%s*$") do
+                    last = last - 1
+                end
+                if last == i then
+                    -- Day is empty: keep one empty line after the date.
+                    found_line_number = math.min(i + 2, #lines + 1)
+                else
+                    found_line_number = last + 1
+                end
                 break
             end
         end
