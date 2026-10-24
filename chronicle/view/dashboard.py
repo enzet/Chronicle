@@ -860,12 +860,12 @@ def sparkline_svg(metric: MetricData, color: str) -> str:
 
 
 def bullet_html(metric: MetricData) -> str:
-    """Return two stacked bars on a shared scale.
+    """Return the average bar with a mark for today's value.
 
-    The top bar is the moving average the score is computed from
-    (half-transparent), the bottom one is today's value. Every bar is split
+    The bar shows the moving average the score is computed from. It is split
     into pieces at hard and soft limits: a light gray track for every zone
-    between limits, filled with the color of the score the value gives.
+    between limits, filled with the color of the score the average gives. A
+    vertical line marks today's value.
     """
     all_values: list[float] = [*metric.values, metric.today]
     average: float = make_ema(all_values, metric.alpha)[-1]
@@ -892,20 +892,29 @@ def bullet_html(metric: MetricData) -> str:
 
     edges: list[float] = sorted({0.0, top, *(v for v in limits if v > 0)})
 
-    def bar(value: float, opacity: float) -> str:
-        """Return a bar split into zones, filled up to the value."""
-        fill: str = (
-            r_color(compute_r(value, thresholds)) if limits else "var(--text)"
-        )
-        zones: list[str] = []
-        for start, end in itertools.pairwise(edges):
-            filled: float = max(0.0, min(1.0, (value - start) / (end - start)))
-            zones.append(
-                f'<span style="flex-grow:{x(end) - x(start):.3f}">'
-                f'<span style="width:{filled * 100:.2f}%;background:{fill};'
-                f'opacity:{opacity}"></span></span>'
+    def fraction(value: float, start: float, end: float) -> float:
+        """Return the part of the zone from start to end below the value."""
+        return max(0.0, min(1.0, (value - start) / (end - start)))
+
+    fill: str = (
+        r_color(compute_r(average, thresholds)) if limits else "var(--text)"
+    )
+    zones: list[str] = []
+    for start, end in itertools.pairwise(edges):
+        # Today's mark is drawn in the zone it falls into, so its position
+        # accounts for gaps between zones.
+        mark: str = ""
+        if start <= metric.today < end:
+            mark = (
+                '<span class="mark" style="left:'
+                f'{fraction(metric.today, start, end) * 100:.2f}%"></span>'
             )
-        return f'<span class="bar">{"".join(zones)}</span>'
+        zones.append(
+            f'<span style="flex-grow:{x(end) - x(start):.3f}">'
+            f'<span class="fill" style="width:'
+            f"{fraction(average, start, end) * 100:.2f}%;"
+            f'background:{fill}"></span>{mark}</span>'
+        )
 
     title = (
         f"Today {_format_number(metric.today)}"
@@ -915,7 +924,7 @@ def bullet_html(metric: MetricData) -> str:
     )
     return (
         f'<span class="bullet" title="{title}">'
-        f"{bar(average, 0.5)}{bar(metric.today, 1.0)}</span>"
+        f'<span class="bar">{"".join(zones)}</span></span>'
     )
 
 
