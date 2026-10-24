@@ -8,6 +8,7 @@ value.
 """
 
 import hashlib
+import itertools
 import math
 import random
 from collections.abc import Callable
@@ -859,12 +860,12 @@ def sparkline_svg(metric: MetricData, color: str) -> str:
 
 
 def bullet_html(metric: MetricData) -> str:
-    """Return two stacked bars on a shared scale over threshold delimiters.
+    """Return two stacked bars on a shared scale.
 
     The top bar is the moving average the score is computed from
-    (half-transparent), the bottom one is today's value. Every bar has the
-    color of the score its value gives. Thin full-height lines mark hard and
-    soft limits.
+    (half-transparent), the bottom one is today's value. Every bar is split
+    into pieces at hard and soft limits: a light gray track for every zone
+    between limits, filled with the color of the score the value gives.
     """
     all_values: list[float] = [*metric.values, metric.today]
     average: float = make_ema(all_values, metric.alpha)[-1]
@@ -889,19 +890,22 @@ def bullet_html(metric: MetricData) -> str:
         """Return the position of the value in percent of the width."""
         return max(0.0, min(value, top)) / top * 100
 
+    edges: list[float] = sorted({0.0, top, *(v for v in limits if v > 0)})
+
     def bar(value: float, opacity: float) -> str:
-        fill = (
+        """Return a bar split into zones, filled up to the value."""
+        fill: str = (
             r_color(compute_r(value, thresholds)) if limits else "var(--text)"
         )
-        return (
-            f'<span class="bar" style="width:{x(value):.2f}%;'
-            f'background:{fill};opacity:{opacity}"></span>'
-        )
-
-    delimiters: str = "".join(
-        f'<span class="limit" style="left:{x(v):.2f}%"></span>'
-        for v in sorted(set(limits))
-    )
+        zones: list[str] = []
+        for start, end in itertools.pairwise(edges):
+            filled: float = max(0.0, min(1.0, (value - start) / (end - start)))
+            zones.append(
+                f'<span style="flex-grow:{x(end) - x(start):.3f}">'
+                f'<span style="width:{filled * 100:.2f}%;background:{fill};'
+                f'opacity:{opacity}"></span></span>'
+            )
+        return f'<span class="bar">{"".join(zones)}</span>'
 
     title = (
         f"Today {_format_number(metric.today)}"
@@ -911,7 +915,7 @@ def bullet_html(metric: MetricData) -> str:
     )
     return (
         f'<span class="bullet" title="{title}">'
-        f"{bar(average, 0.5)}{bar(metric.today, 1.0)}{delimiters}</span>"
+        f"{bar(average, 0.5)}{bar(metric.today, 1.0)}</span>"
     )
 
 

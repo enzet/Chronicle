@@ -98,13 +98,13 @@ a { color: var(--link); text-decoration: none; }
   position: relative; display: flex; flex-direction: column;
   justify-content: center; gap: 4px; height: 16px;
 }
-.bullet .bar {
-  position: relative; display: block; height: 5px; border-radius: 2px;
+/* Each bar is split into zones between limits: a track and a value fill. */
+.bullet .bar { display: flex; gap: 2px; height: 5px; }
+.bullet .bar > span {
+  flex-basis: 0; min-width: 1px; overflow: hidden; border-radius: 2px;
+  background: var(--empty);
 }
-.bullet .limit {
-  position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px;
-  background: var(--muted); opacity: .35;
-}
+.bullet .bar > span > span { display: block; height: 100%; }
 .r, .today { text-align: right; }
 .today { white-space: nowrap; }
 .today small { font-size: 10px; color: var(--muted); }
