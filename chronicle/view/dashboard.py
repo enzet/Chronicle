@@ -11,6 +11,7 @@ import hashlib
 import itertools
 import math
 import random
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -1508,7 +1509,7 @@ def _places_html(places: list[CountryDays], start: date, end: date) -> str:
 
 _LANGUAGE_MIN_HOURS: float = 1.0
 """Languages with less total time are not shown."""
-_LANGUAGE_COLLAPSED_HOURS: float = 100.0
+_LANGUAGE_COLLAPSED_HOURS: float = 20.0
 """Languages with less total time are collapsed by default."""
 
 
@@ -1670,6 +1671,110 @@ def _languages_html(data: LanguageMethodServiceData) -> str:
     )
 
 
+_TASK_PRIORITIES: dict[str, int] = {"<!>": 0, "<*>": 1, "<.>": 2}
+"""Task priority markers: high, normal (also when not marked), and low."""
+_LANGUAGE_STRING_PATTERN: re.Pattern = re.compile(r'[a-z]{2}"(.*)"')
+_TIME_PATTERN: re.Pattern = re.compile(r"\d{1,2}:\d{2}(/\d{1,2}:\d{2})?")
+
+
+@dataclass
+class Task:
+    """Unfinished task (event marked with `[ ]`)."""
+
+    text: str
+    """Task text without markers, with object names instead of identifiers."""
+
+    priority: int = 1
+    """0 for high, 1 for normal, 2 for low priority."""
+
+    time: str = ""
+    """Planned time if specified."""
+
+    repeat: str = ""
+    """Repetition, e.g. `every day`."""
+
+    comment: str = ""
+    """Comment after `--`."""
+
+
+def _object_name(timeline: Timeline, object_id: str) -> str:
+    """Return a human-readable name of the object."""
+    thing = timeline.objects.objects.get(object_id.removeprefix("@"))
+    for attribute in ("name", "title"):
+        if thing is not None and (value := getattr(thing, attribute, None)):
+            # Names may be written with a language: `ru"Маша"`.
+            if matcher := _LANGUAGE_STRING_PATTERN.fullmatch(str(value)):
+                return matcher.group(1)
+            return str(value)
+    return object_id.removeprefix("@").replace("_", " ")
+
+
+def today_tasks(timeline: Timeline, today: date) -> list[Task]:
+    """Return unfinished tasks for the day, the most important first.
+
+    Tasks are taken for the calendar date: the day in the log starts when it
+    is written, not at `DAY_THRESHOLD`.
+    """
+    tasks: list[Task] = []
+    for event in timeline.get_events():
+        if not event.is_planned or event.time.get_lower().date() != today:
+            continue
+        command: str = event.source[0] if event.source else ""
+        line, _, comment = command.partition("--")
+        tokens: list[str] = line.split()
+        while tokens and tokens[0] in ("[", "]", "[]"):
+            tokens = tokens[1:]
+        task = Task("", comment=comment.strip())
+        if tokens and tokens[0] in _TASK_PRIORITIES:
+            task.priority = _TASK_PRIORITIES[tokens.pop(0)]
+        if tokens and _TIME_PATTERN.fullmatch(tokens[0]):
+            task.time = tokens.pop(0)
+        if tokens and tokens[0] == "do":
+            tokens = tokens[1:]
+        words: list[str] = []
+        for token in tokens:
+            if token.startswith("!"):
+                task.repeat = token[1:].replace("_", " ")
+            elif token.startswith("@"):
+                words.append(_object_name(timeline, token))
+            else:
+                words.append(token)
+        task.text = " ".join(words)
+        tasks.append(task)
+    return sorted(tasks, key=lambda task: task.priority)
+
+
+def _tasks_html(tasks: list[Task]) -> str:
+    """Return a card with today's unfinished tasks."""
+    if not tasks:
+        return ""
+    rows: list[str] = []
+    for task in tasks:
+        classes: str = {0: " high", 2: " low"}.get(task.priority, "")
+        time: str = (
+            f'<span class="muted num">{escape(task.time)}</span> '
+            if task.time
+            else ""
+        )
+        comment: str = (
+            f' <span class="muted">{escape(task.comment)}</span>'
+            if task.comment
+            else ""
+        )
+        rows.append(
+            f'<div class="row task{classes}"><span class="label">'
+            f"<i></i>{time}{escape(task.text)}{comment}</span>"
+            f'<span class="today muted">{escape(task.repeat)}</span></div>'
+        )
+    return (
+        '<section class="card section tasks"'
+        ' style="--cols:minmax(0, 1fr) auto">'
+        "<h2>Today"
+        f'<span class="score num muted">{len(tasks)} tasks</span></h2>'
+        f"{''.join(rows)}</section>"
+    )
+
+
 def _reference_html(title: str, content: str, *, open_: bool = False) -> str:
     return (
         f'<details class="card reference"{" open" if open_ else ""}>'
@@ -1731,6 +1836,7 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
         )
 
     now: datetime = datetime.fromisoformat(data.timestamp)
+    tasks_html: str = _tasks_html(today_tasks(timeline, now.date()))
     medications_html: str = _medications_html(
         current_medications(timeline), now
     )
@@ -1757,9 +1863,10 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         "<title>Dashboard</title>\n"
         f"<style>\n{css}</style>\n</head>\n<body>\n<main>\n"
-        f'<div class="sections">{"".join(sections)}'
+        f'<div class="sections">{"".join(sections)}</div>\n'
+        f'<div class="sections">{tasks_html}{weight_html}'
         f"{_bookshelf_html(data.finished_books)}"
-        f"{medications_html}{weight_html}{places_html}</div>\n"
+        f"{medications_html}{places_html}</div>\n"
         f"{languages_html}\n"
         f"{attention_html}\n"
         f'<div class="overview">{"".join(tiles)}</div>\n'
@@ -1947,8 +2054,8 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
         lines += [f"## {section.label}", "", _markdown_table(header, rows), ""]
 
     year_start, today = _year_so_far(now)
-    places = count_days_by_place(timeline, year_start, today)
-    if places:
+    place_days = count_days_by_place(timeline, year_start, today)
+    if place_days:
         lines += [
             f"## Places in {year_start.year}",
             "",
@@ -1961,7 +2068,7 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
                 ["Country", "City", "Days"],
                 [
                     row
-                    for country in places
+                    for country in place_days
                     for row in [
                         [country.country, "(all)", str(len(country.dates))],
                         *(
@@ -2042,6 +2149,25 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
             _markdown_table(["Measure", "Value"], weight_rows),
             "",
         ]
+
+    if tasks := today_tasks(timeline, now.date()):
+        lines += ["## Unfinished tasks for today", ""]
+        priorities: dict[int, str] = {0: " (high priority)", 2: " (low)"}
+        for task in tasks:
+            details: list[str] = [
+                detail
+                for detail in (
+                    task.time,
+                    task.repeat,
+                    task.comment,
+                )
+                if detail
+            ]
+            lines.append(
+                f"- {task.text}{priorities.get(task.priority, '')}"
+                + (f" — {'; '.join(details)}" if details else "")
+            )
+        lines.append("")
 
     medications = current_medications(timeline)
     if medications:

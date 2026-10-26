@@ -253,3 +253,12 @@ svg.weight .dot { fill: var(--muted); opacity: .55; }
   transition: transform .15s;
 }
 .more-languages[open] > summary::after { transform: rotate(90deg); }
+
+.tasks .task .label i {
+  display: inline-block; width: 10px; height: 10px; margin-right: 8px;
+  vertical-align: -1px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+.tasks .task.high .label i { box-shadow: inset 0 0 0 1.5px #ff3b30; }
+.tasks .task.low .label { color: var(--muted); }
+.tasks .task .today { font-size: 11px; }
