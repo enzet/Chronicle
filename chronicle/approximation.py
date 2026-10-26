@@ -88,8 +88,8 @@ class Approximation:
             table.add_column("Year")
             table.add_column("Speed (p/h)")
             table.add_column("P/h")
-            for language, data in self.language_year_to_data.items():
-                for year, d in sorted(data.items(), key=lambda x: x[0]):
+            for language, year_data in self.language_year_to_data.items():
+                for year, d in sorted(year_data.items(), key=lambda x: x[0]):
                     table.add_row(
                         language.to_string(),
                         str(year),
@@ -115,6 +115,8 @@ class Approximation:
 
         if book in self.book_to_data:
             return self.book_to_data[book].get_speed()
+        if book.language is None:
+            return None
         if year is not None and book.language in self.language_year_to_data:
             return self.language_year_to_data[book.language][year].get_speed()
         if book.language in self.language_to_data:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import html
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Self
@@ -14,10 +15,10 @@ from chronicle.errors import (
 
 if TYPE_CHECKING:
     import re
-    from collections.abc import Callable
+    from collections.abc import Callable, Collection
 
     from chronicle.event.core import Event
-    from chronicle.objects.core import Objects
+    from chronicle.objects.core import Object, Objects
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
@@ -49,18 +50,42 @@ def default_command_printer(value: Any) -> str:
     return value.to_command()
 
 
-def default_html_printer(_objects: Any, value: Any) -> str:
-    """Return the value based on its type."""
+def _token_to_html(objects: Objects | None, token: str) -> str:
+    """Return HTML for a word, replacing an object identifier with its name.
+
+    Undeclared identifiers are shown without `@` and underscores.
+    """
+    if not token.startswith("@"):
+        return html.escape(token)
+    object_id: str = token[1:]
+    if objects is not None and (found := objects.objects.get(object_id)):
+        return found.to_html(objects)
+    return html.escape(object_id.replace("_", " "))
+
+
+def default_html_printer(objects: Objects | None, value: Any) -> str:
+    """Return HTML for the value based on its type."""
 
     if isinstance(value, str):
-        return value
-    if isinstance(value, (float, int, list)):
+        return " ".join(_token_to_html(objects, x) for x in value.split(" "))
+    if isinstance(value, bool):
+        return html.escape(str(value))
+    if isinstance(value, float):
+        return f"{value:g}"
+    if isinstance(value, int):
         return str(value)
-    if isinstance(value, set):
-        return "(" + ", ".join(value) + ")"
+    if isinstance(value, list):
+        return ", ".join(default_html_printer(objects, x) for x in value)
+    if isinstance(value, (set, frozenset)):
+        return " ".join(
+            f'<span class="tag">{html.escape(x.replace("_", " "))}</span>'
+            for x in sorted(value)
+        )
+    if callable(getattr(value, "to_html", None)):
+        return value.to_html(objects)
     if hasattr(value, "to_string"):
-        return value.to_string()
-    return value.to_command()
+        return html.escape(value.to_string())
+    return html.escape(value.to_command())
 
 
 def default_loader(value: Any, _: Objects) -> Any:
@@ -195,10 +220,13 @@ class Arguments:
                         result[argument.key] = argument.extractors[i](
                             matcher.group
                         )
-                    else:
+                    elif argument.loader is not None:
                         result[argument.key] = argument.loader(
                             matcher.group(1), objects
                         )
+                    else:
+                        message = f"No loader for argument `{argument.key}`."
+                        raise ChronicleArgumentError(message)
                     detected = argument
 
             if not detected:
@@ -246,12 +274,15 @@ class Arguments:
             f"{class_.__name__} should have patterns, extractors or prefix."
         )
 
-        if hasattr(class_, "patterns"):
-            argument.patterns = class_.patterns
-        if hasattr(class_, "extractors"):
-            argument.extractors = class_.extractors
-        if hasattr(class_, "prefix"):
-            argument.prefix = class_.prefix
+        patterns: Any = getattr(class_, "patterns", None)
+        extractors: Any = getattr(class_, "extractors", None)
+        prefix: Any = getattr(class_, "prefix", None)
+        if patterns is not None:
+            argument.patterns = patterns
+        if extractors is not None:
+            argument.extractors = extractors
+        if prefix is not None:
+            argument.prefix = prefix
             if not argument.patterns:
                 # Prefix-only class: value is a plain number following the
                 # prefix token; use the class constructor as loader.
@@ -270,7 +301,7 @@ class Arguments:
     def add_object_argument(
         self,
         name: str,
-        class_: type,
+        class_: type[Object],
         *,
         is_insert: bool = False,
         is_main: bool = False,
@@ -296,6 +327,7 @@ class Arguments:
             name,
             loader=object_loader,
             command_printer=to_command,
+            html_printer=lambda objects, value: value.to_argument_html(objects),
             prefix=class_.prefix,
         )
         if is_insert:
@@ -321,11 +353,18 @@ class Arguments:
                     text += " " + string
         return text
 
-    def to_html(self, objects: Objects, value: Any) -> str:
-        """Get HTML representation of arguments."""
+    def to_html(
+        self, objects: Objects, value: Any, exclude: Collection[str] = ()
+    ) -> str:
+        """Get HTML representation of arguments.
 
-        text: str = self.command
+        :param exclude: keys of arguments not to show
+        """
+
+        text: str = html.escape(self.command)
         for argument in self.arguments:
+            if argument.key in exclude:
+                continue
             if hasattr(value, argument.key) and getattr(value, argument.key):
                 string: str = argument.html_printer(
                     objects, getattr(value, argument.key)

@@ -85,7 +85,7 @@ class Timeline:
         self.objects: Objects = Objects()
         """Collection of event-related objects."""
 
-        self.approximation: Approximation = Approximation(self)
+        self.approximation: Approximation = Approximation()
         """Approximation of the timeline."""
 
         self.prefix_to_class: dict[str, type[Event]] = {}
@@ -426,13 +426,15 @@ class Timeline:
         table.add_column("Expired in", justify="right")
         table.add_column("Temperature")
 
-        objects: list[Medication] = [
-            x
+        objects: list[tuple[datetime, Medication]] = [
+            (expired, x)
             for x in self.objects.objects.values()
-            if isinstance(x, Medication) and x.expired is not None
+            if isinstance(x, Medication)
+            and x.expired is not None
+            and (expired := x.expired.get_lower()) is not None
         ]
-        for object_ in sorted(objects, key=lambda x: x.expired.get_lower()):
-            diff = object_.expired.get_lower() - datetime.now(local_timezone)
+        for expired, object_ in sorted(objects, key=lambda x: x[0]):
+            diff = expired - datetime.now(local_timezone)
             style = ""
             if object_.color:
                 c = object_.color.hex
@@ -448,7 +450,8 @@ class Timeline:
                     style = "strike dim"
                 delta = f"EXPIRED {humanize_delta(-diff)} ago"
             table.add_row(
-                (f"[{c}]▄[/{c}] " if object_.color else "  ") + object_.title,
+                (f"[{c}]▄[/{c}] " if object_.color else "  ")
+                + object_.to_string(),
                 delta,
                 object_.temperature,
                 style=style,
@@ -544,7 +547,7 @@ class Timeline:
             print()
             sorted_events = sorted(events, key=lambda x: x.time.get_lower())
             for event in sorted_events:
-                print(event.to_string(self.objects))
+                print(event.to_string())
 
     def graph(self, filter_: Callable | None = None) -> None:
         import matplotlib.pyplot as plt

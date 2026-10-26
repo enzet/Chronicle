@@ -141,7 +141,9 @@ class ListenPodcastEvent(Event):
             raise ChronicleValueError(message, self)
 
         if duration := self.get_duration():
-            service: Service | None = self.service or self.podcast.service
+            service: Service | None = self.service or (
+                self.podcast.service if self.podcast else None
+            )
             summary.register_listen(duration * ratio, language, service)
 
 
@@ -651,7 +653,7 @@ class ConcertEvent(Event):
         if self.concert:
             summary.register_show(self.concert)
         else:
-            summary.register_show(Concert(None, artist=self.musician))
+            summary.register_show(Concert("", artist=self.musician))
 
 
 @dataclass

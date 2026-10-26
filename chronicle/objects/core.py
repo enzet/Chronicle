@@ -1,7 +1,9 @@
 """Objects that can be used in events."""
 
+import html
 import json
 import re
+import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar, Self, override
@@ -77,6 +79,17 @@ def camel_to_snake(name: str) -> str:
     return re.sub(r"([A-Z])", r"_\1", name)[1:].lower()
 
 
+LANGUAGE_STRING_PATTERN: re.Pattern = re.compile(r'[a-z]{2}"(.*)"')
+"""Text with its language, e.g. `ru"Маша"`."""
+
+
+def unwrap_language(text: str | None) -> str | None:
+    """Return text without language wrapping, e.g. `ru"Маша"` → `Маша`."""
+    if text and (matcher := LANGUAGE_STRING_PATTERN.fullmatch(text)):
+        return matcher.group(1)
+    return text
+
+
 @dataclass
 class Object:
     """Any object, similar to a Wikidata item."""
@@ -96,6 +109,23 @@ class Object:
     def to_string(self) -> str:
         """Get human-readable text representation of an object in English."""
         return self.__class__.__name__.lower()
+
+    def to_html(self, objects: "Objects | None" = None) -> str:  # noqa: ARG002
+        """Get HTML representation of an object on its own.
+
+        :param objects: all objects, for objects that refer to other ones
+        """
+        return html.escape(self.to_string())
+
+    def to_argument_html(self, objects: "Objects | None" = None) -> str:
+        """Get HTML representation of an object as an argument of an event.
+
+        The object is preceded by its prefix, e.g. `at Gym` or `with Masha`.
+
+        :param objects: all objects, for objects that refer to other ones
+        """
+        text: str = self.to_html(objects)
+        return f"{self.prefix} {text}" if self.prefix else text
 
     def get_type(self) -> str:
         """Get object type string identifier."""
@@ -171,6 +201,10 @@ class Object:
 class Thing(Object):
     """Physical object, not a place."""
 
+    @override
+    def to_string(self) -> str:
+        return unwrap_language(self.name) or self.id
+
     name: str | None = None
     """Name of the thing."""
 
@@ -240,6 +274,59 @@ class Thing(Object):
 class Place(Object):
     """Some place with geographical coordinates."""
 
+    @override
+    def to_string(self) -> str:
+        return unwrap_language(self.name) or self.id
+
+    @override
+    def to_html(self, objects: "Objects | None" = None) -> str:
+        """Get the place name with links to map services.
+
+        Produces `<name> (C, Y, G)`, where the name links to OpenStreetMap and
+        the letters link to CoMaps, Yandex Maps, and Google Maps.  All links
+        are HTTPS, so they work in a browser and open the app on phones if it
+        is installed.
+        """
+        name: str = html.escape(self.to_string())
+        if self.latitude is None or self.longitude is None:
+            return name
+
+        lat, lon = self.latitude, self.longitude
+        label: str = urllib.parse.quote(self.to_string(), safe="")
+        osm_url: str = (
+            f"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}"
+            f"#map=18/{lat}/{lon}"
+        )
+        services: list[tuple[str, str, str]] = [
+            (
+                "C",
+                "CoMaps",
+                f"https://comaps.at/map?v=1&ll={lat},{lon}&n={label}",
+            ),
+            # Yandex expects longitude first.
+            (
+                "Y",
+                "Yandex Maps",
+                f"https://yandex.com/maps/?pt={lon},{lat}&z=17",
+            ),
+            (
+                "G",
+                "Google Maps",
+                f"https://www.google.com/maps/search/?api=1&query={lat},{lon}",
+            ),
+        ]
+        links: str = ", ".join(
+            f'<a href="{html.escape(url)}" title="{title}">{letter}</a>'
+            for letter, title, url in services
+        )
+        return f'<a href="{html.escape(osm_url)}">{name}</a> ({links})'
+
+    @classmethod
+    @override
+    def from_value(cls, value: str) -> Self:
+        """Create a place described by text, e.g. `at some office`."""
+        return cls(value, name=value)
+
     name: str | None = None
     """Name of the place."""
 
@@ -257,6 +344,9 @@ class Place(Object):
 
     equipment: frozenset[str] = frozenset()
     """Exercise equipment available at this place."""
+
+    prefix: ClassVar[str | None] = "at"
+    """Prefix for the object."""
 
     arguments: ClassVar[Arguments] = (
         Arguments(["place"], "place")
@@ -299,7 +389,7 @@ class ArtObject(Object):
 class Country(Place):
     """A country."""
 
-    prefix: ClassVar[str] = "in"
+    prefix: ClassVar[str | None] = "in"
 
     arguments: ClassVar[Arguments] = Place.arguments.replace(
         ["country"], "country"
@@ -377,6 +467,12 @@ class Airport(Place):
             command_printer=lambda x: f"@{x.id}",
         )
     )
+
+    @override
+    def to_string(self) -> str:
+        if not self.name and self.city:
+            return self.city.to_string()
+        return super().to_string()
 
 
 @dataclass
@@ -477,7 +573,7 @@ class Person(Object):
     birthday: Date | None = None
     """Person birthday."""
 
-    prefix: ClassVar[str] = "with"
+    prefix: ClassVar[str | None] = "with"
     arguments: ClassVar[Arguments] = (
         Arguments(["person"], "person")
         .add(Argument("name"))
@@ -487,7 +583,11 @@ class Person(Object):
 
     @classmethod
     def from_value(cls, value: str) -> Self:
-        return cls(None, name=value)
+        return cls("", name=value)
+
+    @override
+    def to_string(self) -> str:
+        return unwrap_language(self.name) or self.id
 
 
 SERVICE_NAMES: dict[str, str] = {"duolingo": "Duolingo", "memrise": "Memrise"}
@@ -514,14 +614,14 @@ class Service(Object):
             )
         )
     )
-    prefix: ClassVar[str] = "using"
+    prefix: ClassVar[str | None] = "using"
 
     def __hash__(self) -> int:
         return hash(self.id)
 
     @classmethod
     def from_value(cls, value: str) -> Self:
-        return cls(None, name=value)
+        return cls("", name=value)
 
 
 @dataclass
@@ -535,6 +635,10 @@ class Medication(Thing):
         Arguments(["medication"], "medication").add(Argument("title"))
         + Thing.arguments
     )
+
+    @override
+    def to_string(self) -> str:
+        return unwrap_language(self.title) or super().to_string()
 
 
 @dataclass
@@ -719,7 +823,7 @@ class Podcast(Object):
 
     @classmethod
     def from_value(cls, value: str) -> Self:
-        return cls(None, title=value)
+        return cls("", title=value)
 
     arguments: ClassVar[Arguments] = (
         Arguments(["podcast"], "podcast")
@@ -782,7 +886,7 @@ class Book(Object):
 
     @classmethod
     def from_value(cls, value: str) -> Self:
-        return cls(None, title=value)
+        return cls("", title=value)
 
     arguments: ClassVar[Arguments] = (
         Arguments(["book"], "book")
@@ -825,7 +929,7 @@ class Audiobook(Object):
 
     @classmethod
     def from_value(cls, value: str) -> Self:
-        return cls(None, book=Book(None, title=value))
+        return cls("", book=Book("", title=value))
 
     def get_language(self) -> Language | None:
         if self.book and self.book.language:

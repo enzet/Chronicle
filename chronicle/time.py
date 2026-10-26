@@ -253,14 +253,27 @@ class Moment:
         if not isinstance(other, Moment):
             message: str = f"Cannot subtract `{other}` from `{self}`."
             raise TypeError(message)
-        return (self.get_lower() - other.get_lower()).total_seconds()
+        lower: datetime | None = self.get_lower()
+        other_lower: datetime | None = other.get_lower()
+        if lower is None or other_lower is None:
+            message = f"Cannot subtract `{other}` from `{self}`."
+            raise TypeError(message)
+        return (lower - other_lower).total_seconds()
 
-    def __add__(self, other: object) -> Self:
-        """Add two moments."""
-        if isinstance(other, timedelta):
-            return self.get_lower() + other
+    def __add__(self, other: object) -> datetime:
+        """Add time delta to the moment."""
+        if isinstance(other, timedelta) and (lower := self.get_lower()):
+            return lower + other
         message: str = f"Cannot add `{other}` to `{self}`."
         raise TypeError(message)
+
+    def get_random(self) -> datetime | None:
+        """Get random moment between lower and upper bounds."""
+        lower: datetime | None = self.get_lower()
+        upper: datetime | None = self.get_upper()
+        if lower is None or upper is None:
+            return lower
+        return lower + (upper - lower) * random.random()
 
     @classmethod
     def from_datetime(cls, date: datetime) -> Self:
@@ -295,7 +308,7 @@ class Timedelta:
             message: str = f"Cannot subtract `{other}` from `{self}`."
             raise TypeError(message)
 
-        return Timedelta(self.delta - other.delta)
+        return type(self)(self.delta - other.delta)
 
     def total_seconds(self) -> float:
         """Get total number of seconds."""
@@ -445,7 +458,7 @@ class Time:
         if self.start == self.end:
             return 0
 
-        return (self.end.get_lower() - self.start.get_lower()).total_seconds()
+        return self.end - self.start
 
     def get_lower(self) -> datetime:
         """Get lower bound of the time."""

@@ -405,7 +405,11 @@ class Summary:
             summary += f"    {key if key else '(Unknown)'}: {value}\n"
 
         summary += "Listen:\n"
-        for key, value in sorted(self.listen.items(), key=lambda x: -x[1]):
+        listen: dict[Language, float] = {
+            language: sum(services.values())
+            for language, services in self.listen.items()
+        }
+        for key, value in sorted(listen.items(), key=lambda x: -x[1]):
             summary += (
                 f"    {key if key else '(Unknown)'}: "
                 f"{format_delta(timedelta(seconds=value))}\n"

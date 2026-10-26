@@ -458,14 +458,16 @@ class BookViewer:
         """Print books."""
 
         if arguments.title:
-            pattern = re.compile(arguments.title)
+            pattern: re.Pattern[str] = re.compile(str(arguments.title))
 
             def filter_(event: Event) -> bool:
                 return (
                     isinstance(event, ReadEvent)
                     and bool(event.book)
                     and bool(
-                        pattern.match(event.book.title if event.book else "")
+                        pattern.match(
+                            (event.book.title if event.book else None) or ""
+                        )
                     )
                 )
 

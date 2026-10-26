@@ -29,9 +29,6 @@ class Clothes(Thing):
 class Coat(Clothes):
     """An outer garment worn over other clothes."""
 
-    color: str | None = None
-    """Color of the coat."""
-
     size: str | None = None
     """Size of the coat."""
 

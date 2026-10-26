@@ -254,6 +254,11 @@ svg.weight .dot { fill: var(--muted); opacity: .55; }
 }
 .more-languages[open] > summary::after { transform: rotate(90deg); }
 
+.tasks .task { align-items: baseline; }
+.tasks .task .label {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.35;
+  padding-left: 18px; text-indent: -18px;
+}
 .tasks .task .label i {
   display: inline-block; width: 10px; height: 10px; margin-right: 8px;
   vertical-align: -1px; border-radius: 50%;

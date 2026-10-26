@@ -13,6 +13,7 @@ from chronicle.objects.core import (
     Dish,
     Drink,
     Person,
+    Place,
     Project,
     Service,
 )
@@ -87,10 +88,14 @@ class DoEvent(Event):
     description: str | None = None
     """Description of what was done."""
 
+    place: Place | None = None
+    """Venue where the show took place."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["do"], "do")
         .add(Argument("description"))
         .add_class_argument("tags", Tags)
+        .add_object_argument("place", Place)
     )
 
 

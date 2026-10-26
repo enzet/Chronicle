@@ -59,7 +59,12 @@ class WeightViewer:
 
         fig, ax = plt.subplots()
         ax.scatter(
-            times, values, s=10, color="#AAAAAA", zorder=2, label="measurement"
+            times,  # ty: ignore[invalid-argument-type]
+            values,
+            s=10,
+            color="#AAAAAA",
+            zorder=2,
+            label="measurement",
         )
         averages = {
             14: ("#66AAFF", 1.2),

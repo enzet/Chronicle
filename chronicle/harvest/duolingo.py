@@ -45,7 +45,7 @@ courses: list[tuple[str, str, Subject]] = [
 ]
 
 
-def approximate_duration(xp: int, date: datetime) -> Timedelta:
+def approximate_duration(xp: float, date: datetime) -> Timedelta:
     """Approximate time to complete Duolingo XP.
 
     There is XP inflation, so the duration is different for different years. In

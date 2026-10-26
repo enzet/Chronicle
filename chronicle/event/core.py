@@ -5,6 +5,7 @@ This file describes events and some common attributes that events may have.
 
 import logging
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Self
@@ -163,9 +164,12 @@ class Event:
         """
         return self.arguments.to_string(self)
 
-    def to_html(self, objects: Objects) -> str:
-        """Get HTML representation of an event."""
-        return self.arguments.to_html(objects, self)
+    def to_html(self, objects: Objects, exclude: Collection[str] = ()) -> str:
+        """Get HTML representation of an event.
+
+        :param exclude: keys of arguments not to show, e.g. `tags`
+        """
+        return self.arguments.to_html(objects, self, exclude)
 
     def to_command(self) -> str:
         """Get command representation of an event."""

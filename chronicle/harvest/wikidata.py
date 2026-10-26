@@ -2,7 +2,7 @@
 
 import logging
 import sys
-from typing import Any, Self
+from typing import Any
 
 ITEM_CITY = 515
 ITEM_MOVIE = 11424
@@ -51,9 +51,9 @@ class WikidataItem:
 
     def get_coordinates(self) -> tuple[float, float] | None:
         """Get coordinates of item."""
-        coordinates: dict[str, Any] | None = self.data.get("claims", {}).get(
-            f"P{PROPERTY_COORDINATE_LOCATION}"
-        )
+        coordinates: list[dict[str, Any]] | None = self.data.get(
+            "claims", {}
+        ).get(f"P{PROPERTY_COORDINATE_LOCATION}")
         if not coordinates:
             return None
         latitude: float = float(
@@ -64,21 +64,21 @@ class WikidataItem:
         )
         return latitude, longitude
 
-    def get_country(self) -> Self:
-        """Get country of item."""
-        country: dict[str, Any] | None = self.data.get("claims", {}).get(
+    def get_country_id(self) -> int:
+        """Get Wikidata identifier of the country of item, e.g. 183."""
+        country: list[dict[str, Any]] | None = self.data.get("claims", {}).get(
             f"P{PROPERTY_COUNTRY}"
         )
         if not country:
             message = f"No country found for item {self.id}."
             raise ValueError(message)
-        return WikidataItem(country)
+        return int(country[0]["mainsnak"]["datavalue"]["value"]["numeric-id"])
 
 
 class Wikidata:
     """Harvest data from Wikidata."""
 
-    def request_item(self, item_name: str, types: list[int]) -> dict:
+    def request_item(self, item_name: str, types: list[int]) -> WikidataItem:
         """Request item data from Wikidata.
 
         :param item_name: name of the item

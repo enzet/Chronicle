@@ -6,7 +6,7 @@ from typing import ClassVar
 
 from chronicle.argument import Argument, Arguments
 from chronicle.event.core import Event
-from chronicle.objects.core import Objects, Person, Place
+from chronicle.objects.core import Object, Objects, Person, Place
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
@@ -21,10 +21,11 @@ def load_place(value: str, objects: Objects) -> Place | None:
     """
     if value.startswith("@"):
         place_id: str = value.split(" ")[0].removeprefix("@")
-        place: Place | None = objects.objects.get(place_id)
-        if place is None:
+        found: Object | None = objects.objects.get(place_id)
+        if not isinstance(found, Place):
             logger.warning("Place `@%s` is not declared.", place_id)
-        return place
+            return None
+        return found
 
     place = Place.from_value(value)
     objects.set_object("CHRONICLE_DEFAULT_" + value, place)

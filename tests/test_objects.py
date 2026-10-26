@@ -129,12 +129,13 @@ def test_objects_set_object() -> None:
 def test_objects_parse_command_book() -> None:
     """`parse_command` registers a Book from a declaration command."""
     objects: Objects = Objects()
-    command = "book @idiot = Idiot .ru"
-    tokens = command.split()
+    command: str = "book @idiot = Idiot .ru"
+    tokens: list[str] = list[str](command.split())
     objects.parse_command(command, tokens)
     assert objects.has_object("idiot")
-    assert isinstance(objects.get_object("idiot"), Book)
-    assert objects.get_object("idiot").title == "Idiot"
+    book = objects.get_object("idiot")
+    assert isinstance(book, Book)
+    assert book.title == "Idiot"
 
 
 def test_objects_parse_command_unknown_prefix_raises() -> None:

@@ -390,6 +390,10 @@ class OldPodcastImporter(Importer):
                 ):
                     podcast = object_
                     break
+            podcasts: Object = timeline.objects.get_object("@podcasts")
+            if not isinstance(podcasts, Service):
+                message = f"Expected service, got `{podcasts}`."
+                raise ChronicleValueError(message, data)
             event: ListenPodcastEvent = ListenPodcastEvent(
                 time=time,
                 source=data,
@@ -397,6 +401,6 @@ class OldPodcastImporter(Importer):
                 duration=duration,
                 episode=data.get("episode", None),
                 season=data.get("season", None),
-                service=timeline.objects.get_object("@podcasts"),
+                service=podcasts,
             )
             timeline.events.append(event)

@@ -211,7 +211,6 @@ def main() -> None:
     )
     view_presence_parser.add_argument("--year", default=0, type=int)
 
-    view_sub_parsers.add_parser("sport")
     view_sub_parsers.add_parser("weight")
 
     arguments: argparse.Namespace = argument_parser.parse_args(sys.argv[1:])
@@ -326,11 +325,6 @@ def main() -> None:
                 from chronicle.view.presence import PresenceViewer
 
                 PresenceViewer(timeline).process_command(console, arguments)
-
-            elif arguments.sub_command == "sport":
-                from chronicle.view.sport import SportViewer
-
-                SportViewer(timeline).plot_sport()
 
             elif arguments.sub_command == "weight":
                 from chronicle.settings import Settings

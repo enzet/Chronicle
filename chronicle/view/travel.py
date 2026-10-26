@@ -80,7 +80,7 @@ class TravelServer:
                 self.end_headers()
                 self.wfile.write(html)
 
-            def log_message(self, _message_format: str, *_args: object) -> None:
+            def log_message(self, format: str, *args: object) -> None:  # noqa: A002, ARG002
                 """Suppress default logging."""
                 return
 
@@ -134,7 +134,9 @@ class TravelViewer:
         for event in self.timeline.get_events():
             if isinstance(event, TransportEvent):
                 places: list[Place] = [
-                    objects.get_object(place_id) for place_id in event.place_ids
+                    place
+                    for place_id in event.place_ids
+                    if isinstance(place := objects.get_object(place_id), Place)
                 ]
                 if len(places) > 1:
                     segments = self._build_lines(
@@ -161,27 +163,28 @@ class TravelViewer:
     ) -> list[list[tuple[float, float]]]:
         """Build great-circle polyline between places."""
         lines: list[list[tuple[float, float]]] = []
-        previous_place: Place | None = None
+        previous_point: tuple[float, float] | None = None
 
         for place in places:
+            if place.latitude is None or place.longitude is None:
+                continue
             point: tuple[float, float] = (place.latitude, place.longitude)
             key: str = _point_key(point)
             visits: int = points[key][1] if key in points else 0
-            if previous_place and not is_transit:
+            if previous_point and not is_transit:
                 visits += 1
             points[key] = (place.name or place.id, visits)
 
-            if previous_place is None:
+            if previous_point is None:
                 lines.append([point])
-                previous_place = place
+                previous_point = point
                 continue
 
             segment: list[tuple[float, float]] = interpolate_great_circle(
-                (previous_place.latitude, previous_place.longitude),
-                point,
+                previous_point, point
             )
             lines.append(segment)
-            previous_place = place
+            previous_point = point
 
         return lines
 

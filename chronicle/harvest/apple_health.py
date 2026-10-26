@@ -66,6 +66,7 @@ class AppleHealthImporter(Importer):
                     )
                     event: MoveEvent = MoveEvent(
                         time=Time.from_moment(moment),
+                        source=element,
                         distance=element["qty"] * 1000,
                     )
                     timeline.events.append(event)

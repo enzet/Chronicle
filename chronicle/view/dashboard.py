@@ -15,9 +15,9 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from html import escape
+from html import escape, unescape
 from pathlib import Path
-from typing import Literal, cast
+from typing import Literal
 
 from colour import Color
 
@@ -83,6 +83,11 @@ class MetricData:
         smoothed = make_ema(all_values, self.alpha)
         return compute_r(smoothed[-1], self.thresholds)
 
+    def get_sort_r(self) -> float:
+        """Get score for sorting: metrics without a score go last."""
+        r: float | None = self.get_r()
+        return math.inf if r is None else r
+
 
 @dataclass
 class MetricsSection:
@@ -97,9 +102,7 @@ class MetricsSection:
 
     def get_min_r(self) -> float:
         return min(
-            metric.get_r()
-            for metric in self.metrics
-            if metric.get_r() is not None
+            r for metric in self.metrics if (r := metric.get_r()) is not None
         )
 
 
@@ -249,8 +252,8 @@ class DashboardData:
                     sex_raw = str(settings.get("sex", "male"))
                     if sex_raw not in ("male", "female"):
                         raise ValueError
-                    sex: Literal["male", "female"] = cast(
-                        "Literal['male', 'female']", sex_raw
+                    sex: Literal["male", "female"] = (
+                        "female" if sex_raw == "female" else "male"
                     )
                     weights = raw_values.get("body_weight_kg", [])
                     expenditures = [
@@ -507,7 +510,7 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
     column_width = 24
     content_w = column_width - 3
 
-    def r_to_text(r: int) -> str:
+    def r_to_text(r: float) -> str:
         if r > METRIC_GOAL_THRESHOLD:
             return ""
         if r > METRIC_SOFT_MIN_THRESHOLD:
@@ -517,8 +520,8 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
         return "!!!"
 
     nutrition_metrics = data.metrics["Nutrition"]
-    current_energy = 0
-    for metric in sorted(nutrition_metrics.metrics, key=lambda x: x.get_r()):
+    current_energy: float = 0.0
+    for metric in sorted(nutrition_metrics.metrics, key=MetricData.get_sort_r):
         if metric.label == "+E":
             current_energy = metric.today
 
@@ -532,7 +535,7 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
     main_min_r: float = main_metrics.get_min_r()
     if main_min_r < METRIC_SOFT_MIN_THRESHOLD:
         print("Do main everyday tasks:")
-        for metric in sorted(main_metrics.metrics, key=lambda x: x.get_r()):
+        for metric in sorted(main_metrics.metrics, key=MetricData.get_sort_r):
             if metric.label in ("Teech", "Hair"):
                 continue
             r = metric.get_r()
@@ -545,7 +548,7 @@ def print_dashboard_cli(timeline: Timeline, settings: Settings) -> None:
     home = []
     gym = []
     go_to_gym: bool = False
-    sorted_metrics = sorted(sport_metrics.metrics, key=lambda x: x.get_r())
+    sorted_metrics = sorted(sport_metrics.metrics, key=MetricData.get_sort_r)
     for metric in sorted_metrics:
         r = metric.get_r()
         if metric.key.startswith("muscle_") and metric.key.endswith("_day"):
@@ -1673,16 +1676,15 @@ def _languages_html(data: LanguageMethodServiceData) -> str:
 
 _TASK_PRIORITIES: dict[str, int] = {"<!>": 0, "<*>": 1, "<.>": 2}
 """Task priority markers: high, normal (also when not marked), and low."""
-_LANGUAGE_STRING_PATTERN: re.Pattern = re.compile(r'[a-z]{2}"(.*)"')
-_TIME_PATTERN: re.Pattern = re.compile(r"\d{1,2}:\d{2}(/\d{1,2}:\d{2})?")
+_HTML_TAG_PATTERN: re.Pattern = re.compile(r"<[^>]+>")
 
 
 @dataclass
 class Task:
     """Unfinished task (event marked with `[ ]`)."""
 
-    text: str
-    """Task text without markers, with object names instead of identifiers."""
+    html: str
+    """Task as HTML, without tags."""
 
     priority: int = 1
     """0 for high, 1 for normal, 2 for low priority."""
@@ -1696,17 +1698,9 @@ class Task:
     comment: str = ""
     """Comment after `--`."""
 
-
-def _object_name(timeline: Timeline, object_id: str) -> str:
-    """Return a human-readable name of the object."""
-    thing = timeline.objects.objects.get(object_id.removeprefix("@"))
-    for attribute in ("name", "title"):
-        if thing is not None and (value := getattr(thing, attribute, None)):
-            # Names may be written with a language: `ru"Маша"`.
-            if matcher := _LANGUAGE_STRING_PATTERN.fullmatch(str(value)):
-                return matcher.group(1)
-            return str(value)
-    return object_id.removeprefix("@").replace("_", " ")
+    def to_text(self) -> str:
+        """Return the task as plain text."""
+        return unescape(_HTML_TAG_PATTERN.sub("", self.html))
 
 
 def today_tasks(timeline: Timeline, today: date) -> list[Task]:
@@ -1719,27 +1713,23 @@ def today_tasks(timeline: Timeline, today: date) -> list[Task]:
     for event in timeline.get_events():
         if not event.is_planned or event.time.get_lower().date() != today:
             continue
+        task = Task(event.to_html(timeline.objects, exclude={"tags"}))
+        task.repeat = ", ".join(
+            tag.replace("_", " ") for tag in sorted(event.tags)
+        )
+        if not event.time.is_assumed:
+            start: datetime = event.time.get_lower()
+            end: datetime = event.time.get_upper()
+            task.time = f"{start:%H:%M}"
+            if end - start > timedelta(minutes=1):
+                task.time += f"–{end:%H:%M}"
+        # Priority and comment are not parsed into the event.
         command: str = event.source[0] if event.source else ""
         line, _, comment = command.partition("--")
-        tokens: list[str] = line.split()
-        while tokens and tokens[0] in ("[", "]", "[]"):
-            tokens = tokens[1:]
-        task = Task("", comment=comment.strip())
-        if tokens and tokens[0] in _TASK_PRIORITIES:
-            task.priority = _TASK_PRIORITIES[tokens.pop(0)]
-        if tokens and _TIME_PATTERN.fullmatch(tokens[0]):
-            task.time = tokens.pop(0)
-        if tokens and tokens[0] == "do":
-            tokens = tokens[1:]
-        words: list[str] = []
-        for token in tokens:
-            if token.startswith("!"):
-                task.repeat = token[1:].replace("_", " ")
-            elif token.startswith("@"):
-                words.append(_object_name(timeline, token))
-            else:
-                words.append(token)
-        task.text = " ".join(words)
+        task.comment = comment.strip()
+        for token in line.split()[:4]:
+            if token in _TASK_PRIORITIES:
+                task.priority = _TASK_PRIORITIES[token]
         tasks.append(task)
     return sorted(tasks, key=lambda task: task.priority)
 
@@ -1763,7 +1753,7 @@ def _tasks_html(tasks: list[Task]) -> str:
         )
         rows.append(
             f'<div class="row task{classes}"><span class="label">'
-            f"<i></i>{time}{escape(task.text)}{comment}</span>"
+            f"<i></i>{time}{task.html}{comment}</span>"
             f'<span class="today muted">{escape(task.repeat)}</span></div>'
         )
     return (
@@ -2164,7 +2154,7 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
                 if detail
             ]
             lines.append(
-                f"- {task.text}{priorities.get(task.priority, '')}"
+                f"- {task.to_text()}{priorities.get(task.priority, '')}"
                 + (f" — {'; '.join(details)}" if details else "")
             )
         lines.append("")

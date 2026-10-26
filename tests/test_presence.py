@@ -2,6 +2,8 @@
 
 from datetime import date, datetime
 
+from chronicle.event.place import PlaceEvent
+from chronicle.objects.core import Airport
 from chronicle.time import local_timezone
 from chronicle.timeline import CommandParser
 from chronicle.view.presence import Presence, get_presence
@@ -82,6 +84,8 @@ def test_place_event_parse() -> None:
     for command in (OBJECTS + commands).split("\n"):
         parser.parse_command(command)
     first, second = parser.timeline.events
+    assert isinstance(first, PlaceEvent)
+    assert isinstance(second, PlaceEvent)
     assert first.place is parser.timeline.objects.objects["uk"]
     assert [person.id for person in first.persons] == ["@alice", "@bob"]
     assert second.place is None
@@ -167,6 +171,9 @@ def test_airport_city() -> None:
     for command in [*OBJECTS.split("\n"), "airport @xxx = @unknown lat: 1"]:
         parser.parse_command(command)
     objects = parser.timeline.objects.objects
-    assert objects["evn"].city is objects["yerevan"]
-    assert objects["xxx"].city is None
-    assert objects["xxx"].latitude == 1
+    evn, xxx = objects["evn"], objects["xxx"]
+    assert isinstance(evn, Airport)
+    assert isinstance(xxx, Airport)
+    assert evn.city is objects["yerevan"]
+    assert xxx.city is None
+    assert xxx.latitude == 1

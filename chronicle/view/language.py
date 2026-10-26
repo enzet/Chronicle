@@ -513,7 +513,7 @@ class LanguageLearningViewer:
                 values: list[float] = data_by_time.data[language]
                 if plot_type == "bar":
                     plt.bar(
-                        data_by_time.xs,
+                        data_by_time.xs,  # ty: ignore[invalid-argument-type]
                         [
                             value / MINUTES_IN_HOUR
                             for value in cummulative_values
@@ -605,25 +605,25 @@ class LanguageLearningViewer:
         match mode:
             case "paper":
 
-                def foreground_color(_color: Color) -> Color:
+                def foreground_color(_color: Color | None) -> Color:
                     return Color("black")
 
-                def background_color(_color: Color) -> Color:
+                def background_color(_color: Color | None) -> Color:
                     return Color("white")
             case "black":
 
-                def foreground_color(_color: Color) -> Color:
+                def foreground_color(_color: Color | None) -> Color:
                     return Color("white")
 
-                def background_color(_color: Color) -> Color:
+                def background_color(_color: Color | None) -> Color:
                     return Color("black")
             case "color":
 
-                def foreground_color(_color: Color) -> Color:
+                def foreground_color(_color: Color | None) -> Color:
                     return Color("white")
 
-                def background_color(color: Color) -> Color:
-                    return color
+                def background_color(color: Color | None) -> Color:
+                    return color or Color("gray")
 
         for language in data.get_languages():
             if data.totals[language] / SECONDS_IN_HOUR < total_threshold:
@@ -647,9 +647,11 @@ class LanguageLearningViewer:
                     )
                     if ratio > BAR_CAPTION_MIN_RATIO:
                         caption: str = service.name or method.name
+                        # Matplotlib accepts category names as coordinates.
+                        row: Any = language.to_string()
                         plt.text(
                             left + value / 2,
-                            language.to_string(),
+                            row,
                             caption,
                             ha="center",
                             va="center",
@@ -853,7 +855,7 @@ class LanguageLearningViewer:
                 rows.append(row)
             total += row_total
 
-        totals: dict[str, float] = {}
+        totals: dict[Method, float] = {}
         for method in methods:
             totals[method] = sum(
                 sum(data.data[language][method].values()) / SECONDS_IN_HOUR
