@@ -19,6 +19,7 @@ from chronicle.errors import (
     ChronicleUnknownTypeError,
 )
 from chronicle.time import Moment, Timedelta
+from chronicle.util import unwrap_language
 from chronicle.value import (
     OSM,
     AddedSugar,
@@ -79,17 +80,6 @@ def camel_to_snake(name: str) -> str:
     return re.sub(r"([A-Z])", r"_\1", name)[1:].lower()
 
 
-LANGUAGE_STRING_PATTERN: re.Pattern = re.compile(r'[a-z]{2}"(.*)"')
-"""Text with its language, e.g. `ru"Маша"`."""
-
-
-def unwrap_language(text: str | None) -> str | None:
-    """Return text without language wrapping, e.g. `ru"Маша"` → `Маша`."""
-    if text and (matcher := LANGUAGE_STRING_PATTERN.fullmatch(text)):
-        return matcher.group(1)
-    return text
-
-
 @dataclass
 class Object:
     """Any object, similar to a Wikidata item."""
@@ -108,7 +98,9 @@ class Object:
 
     def to_string(self) -> str:
         """Get human-readable text representation of an object in English."""
-        return self.__class__.__name__.lower()
+        if hasattr(self, "name"):
+            return self.name
+        return self.id
 
     def to_html(self, objects: "Objects | None" = None) -> str:  # noqa: ARG002
         """Get HTML representation of an object on its own.

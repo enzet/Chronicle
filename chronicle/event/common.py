@@ -2,6 +2,7 @@
 
 import logging
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import ClassVar, override
 
@@ -12,6 +13,7 @@ from chronicle.objects.core import (
     Device,
     Dish,
     Drink,
+    Objects,
     Person,
     Place,
     Project,
@@ -19,6 +21,7 @@ from chronicle.objects.core import (
 )
 from chronicle.summary.core import Summary
 from chronicle.time import Timedelta
+from chronicle.util import unwrap_language
 from chronicle.value import (
     AddedSugar,
     Alcohol,
@@ -460,6 +463,38 @@ class WriteEvent(Event):
             summary.register_write(
                 duration * ratio, self.language, self.service
             )
+
+    @override
+    def to_html(self, objects: Objects, exclude: Collection[str] = ()) -> str:
+        """Get HTML representation of an event.
+
+        :param exclude: keys of arguments not to show, e.g. `tags`
+        """
+        text: str = "write"
+        for argument in self.arguments.arguments:
+            if argument.key in exclude:
+                continue
+            print(argument.key, self.person)
+            if (
+                argument.key == "person"
+                and self.service
+                and self.service.name == "Telegram"
+                and self.person
+                and self.person.telegram
+            ):
+                print(argument.key)
+                text += (
+                    f' to <a href="https://t.me/{self.person.telegram}">'
+                    f"{unwrap_language(self.person.name)}</a>"
+                )
+                continue
+            if hasattr(self, argument.key) and getattr(self, argument.key):
+                string: str = argument.html_printer(
+                    objects, getattr(self, argument.key)
+                )
+                if string:
+                    text += " " + string
+        return text
 
 
 @dataclass

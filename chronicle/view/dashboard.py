@@ -779,7 +779,7 @@ def _today_html(metric: MetricData) -> str:
 
 
 def _score_text(r: float | None) -> str:
-    return "–" if r is None else f"{r:.2f}"
+    return "–" if r is None else f"{r:.1f}"
 
 
 def heatmap_html(rs: list[float | None]) -> str:

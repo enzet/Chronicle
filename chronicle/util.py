@@ -1,22 +1,35 @@
 """Utility functions."""
 
 import random
+import re
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from colour import Color
 
-from chronicle.event.core import Event
+if TYPE_CHECKING:
+    from chronicle.event.core import Event
+
+LANGUAGE_STRING_PATTERN: re.Pattern = re.compile(r'[a-z]{2}"(.*)"')
+"""Text with its language, e.g. `ru"Маша"`."""
 
 
-def empty_filter(event: Event) -> bool:  # noqa: ARG001
+def unwrap_language(text: str | None) -> str | None:
+    """Return text without language wrapping, e.g. `ru"Маша"` → `Маша`."""
+    if text and (matcher := LANGUAGE_STRING_PATTERN.fullmatch(text)):
+        return matcher.group(1)
+    return text
+
+
+def empty_filter(event: "Event") -> bool:  # noqa: ARG001
     """Empty filter."""
     return True
 
 
-def filter_by_year(year: int) -> Callable[[Event], bool]:
+def filter_by_year(year: int) -> Callable[["Event"], bool]:
     """Filter by year."""
 
-    def filter_(event: Event) -> bool:
+    def filter_(event: "Event") -> bool:
         return event.time.get_moment().year == year
 
     return filter_
