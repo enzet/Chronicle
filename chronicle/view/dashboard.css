@@ -264,6 +264,7 @@ svg.weight .dot { fill: var(--muted); opacity: .55; }
   vertical-align: -1px; border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px var(--muted);
 }
-.tasks .task.high .label i { box-shadow: inset 0 0 0 1.5px #ff3b30; }
-.tasks .task.low .label { color: var(--muted); }
+.tasks .task.important .label i { box-shadow: inset 0 0 0 1.5px #ff3b30; }
+.tasks .task.urgent .label i { box-shadow: inset 0 0 0 1.5px #007aff; }
+.tasks .task.promised .label i { box-shadow: inset 0 0 0 1.5px #ff9500; }
 .tasks .task .today { font-size: 11px; }

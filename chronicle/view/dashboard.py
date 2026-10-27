@@ -15,6 +15,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from enum import Enum
 from html import escape, unescape
 from pathlib import Path
 from typing import Literal
@@ -1674,8 +1675,39 @@ def _languages_html(data: LanguageMethodServiceData) -> str:
     )
 
 
-_TASK_PRIORITIES: dict[str, int] = {"<!>": 0, "<*>": 1, "<.>": 2}
-"""Task priority markers: high, normal (also when not marked), and low."""
+class TaskMarker(Enum):
+    """Task marker written after `[ ]`, e.g. `[ ] <!> call the bank`.
+
+    Members are declared in the order tasks are shown.
+    """
+
+    IMPORTANT = "<!>"
+    """Very important task."""
+
+    URGENT = "<*>"
+    """Time-sensitive task that should be done today."""
+
+    PROMISED = "<.>"
+    """Task promised to another person."""
+
+    @property
+    def order(self) -> int:
+        """Position in the task list, marked tasks go first."""
+        return list(TaskMarker).index(self)
+
+    @property
+    def description(self) -> str:
+        """Short human-readable description."""
+        return {
+            TaskMarker.IMPORTANT: "important",
+            TaskMarker.URGENT: "time-sensitive, should be done today",
+            TaskMarker.PROMISED: "promised to someone",
+        }[self]
+
+
+_TASK_MARKERS: dict[str, TaskMarker] = {
+    marker.value: marker for marker in TaskMarker
+}
 _HTML_TAG_PATTERN: re.Pattern = re.compile(r"<[^>]+>")
 
 
@@ -1686,8 +1718,8 @@ class Task:
     html: str
     """Task as HTML, without tags."""
 
-    priority: int = 1
-    """0 for high, 1 for normal, 2 for low priority."""
+    marker: TaskMarker | None = None
+    """Task marker if specified."""
 
     time: str = ""
     """Planned time if specified."""
@@ -1723,15 +1755,18 @@ def today_tasks(timeline: Timeline, today: date) -> list[Task]:
             task.time = f"{start:%H:%M}"
             if end - start > timedelta(minutes=1):
                 task.time += f"–{end:%H:%M}"
-        # Priority and comment are not parsed into the event.
+        # Marker and comment are not parsed into the event.
         command: str = event.source[0] if event.source else ""
         line, _, comment = command.partition("--")
         task.comment = comment.strip()
         for token in line.split()[:4]:
-            if token in _TASK_PRIORITIES:
-                task.priority = _TASK_PRIORITIES[token]
+            if token in _TASK_MARKERS:
+                task.marker = _TASK_MARKERS[token]
         tasks.append(task)
-    return sorted(tasks, key=lambda task: task.priority)
+    return sorted(
+        tasks,
+        key=lambda task: task.marker.order if task.marker else len(TaskMarker),
+    )
 
 
 def _tasks_html(tasks: list[Task]) -> str:
@@ -1740,7 +1775,12 @@ def _tasks_html(tasks: list[Task]) -> str:
         return ""
     rows: list[str] = []
     for task in tasks:
-        classes: str = {0: " high", 2: " low"}.get(task.priority, "")
+        classes: str = f" {task.marker.name.lower()}" if task.marker else ""
+        title: str = (
+            f' title="{escape(task.marker.description.capitalize())}"'
+            if task.marker
+            else ""
+        )
         time: str = (
             f'<span class="muted num">{escape(task.time)}</span> '
             if task.time
@@ -1753,7 +1793,7 @@ def _tasks_html(tasks: list[Task]) -> str:
         )
         rows.append(
             f'<div class="row task{classes}"><span class="label">'
-            f"<i></i>{time}{task.html}{comment}</span>"
+            f"<i{title}></i>{time}{task.html}{comment}</span>"
             f'<span class="today muted">{escape(task.repeat)}</span></div>'
         )
     return (
@@ -2142,7 +2182,6 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
 
     if tasks := today_tasks(timeline, now.date()):
         lines += ["## Unfinished tasks for today", ""]
-        priorities: dict[int, str] = {0: " (high priority)", 2: " (low)"}
         for task in tasks:
             details: list[str] = [
                 detail
@@ -2154,7 +2193,8 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
                 if detail
             ]
             lines.append(
-                f"- {task.to_text()}{priorities.get(task.priority, '')}"
+                f"- {task.to_text()}"
+                + (f" ({task.marker.description})" if task.marker else "")
                 + (f" — {'; '.join(details)}" if details else "")
             )
         lines.append("")
