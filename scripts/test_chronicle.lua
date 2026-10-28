@@ -28,6 +28,12 @@ chronicle.insert_at = function(line, line_number)
     end
 end
 
+chronicle.move_line = function(from, to)
+    local line = table.remove(mock_vim.buffer, from)
+    table.insert(mock_vim.buffer, to, line)
+    mock_vim.cursor = {to, mock_vim.cursor[2]}
+end
+
 chronicle.notify = function(message)
     print(message)
 end
@@ -126,6 +132,85 @@ function TestChronicle:test_finish_task()
     luaunit.assertEquals(
         "[x] 12:33/12:34 program @chronicle",
         get_current_line()
+    )
+end
+
+function TestChronicle:test_finish_task_moves_before_unfinished()
+    mock_vim.buffer = {
+        "2024-01-01",
+        "",
+        "[x] 10:00/11:00 first",
+        "[ ]             second",
+        "[ ]             third",
+        "[ ] 12:33/      fourth",
+        "[ ]             fifth",
+    }
+    set_cursor(6)
+    chronicle.finish()
+    compare(
+        {
+            "2024-01-01",
+            "",
+            "[x] 10:00/11:00 first",
+            "[x] 12:33/12:34 fourth",
+            "[ ]             second",
+            "[ ]             third",
+            "[ ]             fifth",
+        },
+        mock_vim.buffer
+    )
+    luaunit.assertEquals(4, mock_vim.cursor[1])
+end
+
+function TestChronicle:test_finish_task_ignores_previous_days()
+    mock_vim.buffer = {
+        "2024-01-01",
+        "",
+        "[ ]             old",
+        "",
+        "2024-01-02",
+        "",
+        "[x]             done",
+        "[ ]             task",
+    }
+    set_cursor(8)
+    chronicle.finish()
+    compare(
+        {
+            "2024-01-01",
+            "",
+            "[ ]             old",
+            "",
+            "2024-01-02",
+            "",
+            "[x]             done",
+            "[x]             task",
+        },
+        mock_vim.buffer
+    )
+end
+
+function TestChronicle:test_finish_recurring_task_moves_before_unfinished()
+    mock_vim.buffer = {
+        "2024-01-01",
+        "",
+        "[ ]             other",
+        "[ ] 12:33/ program @chronicle !every_day",
+    }
+    set_cursor(4)
+    chronicle.finish()
+    compare(
+        {
+            "2024-01-01",
+            "",
+            "[x] 12:33/12:34 program @chronicle !every_day",
+            "[ ]             other",
+            "",
+            "2024-01-02",
+            "",
+            "[ ]             program @chronicle !every_day",
+        },
+        mock_vim.buffer
     )
 end
 

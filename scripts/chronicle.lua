@@ -54,6 +54,16 @@ function M.insert_at(line, line_number)
     )
 end
 
+-- Move line from `from` to just before line `to` (1-based, `to` < `from`) and
+-- put cursor on the moved line.
+function M.move_line(from, to)
+    local bufnr = vim.api.nvim_get_current_buf()
+    local line = vim.api.nvim_buf_get_lines(bufnr, from - 1, from, false)[1]
+    vim.api.nvim_buf_set_lines(bufnr, from - 1, from, false, {})
+    vim.api.nvim_buf_set_lines(bufnr, to - 1, to - 1, false, { line })
+    vim.api.nvim_win_set_cursor(0, { to, vim.api.nvim_win_get_cursor(0)[2] })
+end
+
 -- Get all lines in the current buffer.
 function M.get_all_lines()
     local bufnr = vim.api.nvim_get_current_buf()
@@ -339,15 +349,34 @@ function M.finish()
     end
 
     -- If event is a task, mark it as done.
-    if state.event.task_marker == "[ ]" then
+    local was_task = state.event.task_marker == "[ ]"
+    if was_task then
         state.event.task_marker = "[x]"
     end
 
     M.replace(event_to_line(state.event))
 
-    -- If event is a repeat, create a new identical event.
+    -- If event is a repeat, create a new identical event.  It is always added
+    -- to a later day, so line numbers of the current day are not affected.
     if state.event.repeat_tag then
         M.repeat_task(state.event, state.current_date)
+    end
+
+    -- Move finished task before the first unfinished task of the day.
+    if was_task then
+        local lines = M.get_all_lines()
+        local cursor_line = M.get_cursor_line()
+        for i = cursor_line - 1, 1, -1 do
+            if is_valid_date(lines[i]) then
+                for j = i + 1, cursor_line - 1 do
+                    if lines[j]:match("^%s*%[ %]") then
+                        M.move_line(cursor_line, j)
+                        break
+                    end
+                end
+                break
+            end
+        end
     end
 end
 
