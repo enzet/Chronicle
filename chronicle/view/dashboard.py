@@ -63,6 +63,36 @@ _BOOKSHELF_DAYS: int = 365
 local_timezone = datetime.now().astimezone().tzinfo
 
 
+def _get_alpha(metric_config: dict) -> float:
+    """Get EMA smoothing factor for a metric.
+
+    If `alpha` is not set but `goal_days` is, the EMA window, 1 / (1 - alpha),
+    is set to `goal_days`.
+    """
+    if (alpha := metric_config.get("alpha")) is not None:
+        return float(alpha)
+    if (goal_days := metric_config.get("goal_days")) is not None:
+        return 1.0 - 1.0 / float(goal_days)
+    return 0.9
+
+
+def _days_threshold(key: str, days: float, alpha: float) -> float:
+    """Convert threshold given in days into EMA value.
+
+    For minimum thresholds and goal: the EMA value `days` days after a single
+    event, `(1 - alpha) * alpha ** days`.  So after one event the score stays
+    at 3 for `goal_days`, above 2 for `soft_min_days`, above 1 for
+    `hard_min_days`, and then drops below 1.
+
+    For maximum thresholds: the EMA value right after an event when events
+    happen every `days` days, `(1 - alpha) / (1 - alpha ** days)`.  So the
+    limit is crossed when events happen more often than every `days` days.
+    """
+    if key.endswith("_max"):
+        return (1.0 - alpha) / (1.0 - math.pow(alpha, days))
+    return (1.0 - alpha) * math.pow(alpha, days)
+
+
 @dataclass
 class MetricData:
     """Processed time-series data for a single dashboard metric."""
@@ -214,8 +244,21 @@ class DashboardData:
                     values = all_vals
                     today_value = 0.0
 
+                alpha: float = _get_alpha(metric_config)
+
                 def _lv(cfg: dict, key: str) -> float | None:
                     v = cfg.get(key)
+                    days = cfg.get(f"{key}_days")
+                    if days is not None:
+                        if v is not None:
+                            message = (
+                                f"Metric `{cfg['id']}`: both `{key}` and"
+                                f" `{key}_days` are set."
+                            )
+                            raise ValueError(message)
+                        return _days_threshold(
+                            key, float(days), _get_alpha(cfg)
+                        )
                     if v is None or isinstance(v, dict):
                         return None
                     return float(v)
@@ -305,7 +348,7 @@ class DashboardData:
                         label=metric_config.get("label", metric_id),
                         action=metric_config.get("action"),
                         unit=metric_config.get("unit", ""),
-                        alpha=float(metric_config.get("alpha", 0.9)),
+                        alpha=alpha,
                         values=values,
                         today=round(today_value, 2),
                         thresholds=thresholds,

@@ -222,7 +222,7 @@ svg.weight .dot { fill: var(--muted); opacity: .55; }
 .languages .legend { padding-top: 0; }
 .languages .legend i { width: 8px; height: 8px; border-radius: 2px; }
 .language {
-  display: grid; grid-template-columns: 110px minmax(0, 1fr); column-gap: 10px;
+  display: grid; grid-template-columns: 70px minmax(0, 1fr); column-gap: 10px;
   align-items: center; padding: 4px 0; border-top: 1px solid var(--sep);
 }
 .language .label { display: flex; flex-direction: column; line-height: 1.2; }
