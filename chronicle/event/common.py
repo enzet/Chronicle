@@ -474,7 +474,6 @@ class WriteEvent(Event):
         for argument in self.arguments.arguments:
             if argument.key in exclude:
                 continue
-            print(argument.key, self.person)
             if (
                 argument.key == "person"
                 and self.service
@@ -482,7 +481,6 @@ class WriteEvent(Event):
                 and self.person
                 and self.person.telegram
             ):
-                print(argument.key)
                 text += (
                     f' to <a href="https://t.me/{self.person.telegram}">'
                     f"{unwrap_language(self.person.name)}</a>"
