@@ -1,0 +1,36 @@
+"""Tests for planned events and today's tasks."""
+
+from datetime import date
+
+from chronicle.timeline import CommandParser
+from chronicle.view.dashboard import today_tasks
+
+COMMANDS: list[str] = [
+    "place @bistro = Bistro",
+    "2026-10-28",
+    "[ ] clean face !every_day",
+    ">>> 18:20/19:00 walk",
+    ">>> 19:00/22:00 speak .fr at @bistro",
+    ">>> some rough note",
+]
+
+
+def test_scheduled_events_are_not_in_events() -> None:
+    """Events planned with `>>>` are kept apart from what happened."""
+    parser: CommandParser = CommandParser()
+    parser.parse_commands(COMMANDS)
+    assert len(parser.timeline.events) == 1
+    assert len(parser.timeline.tasks) == 2  # noqa: PLR2004
+    assert all(event.is_planned for event in parser.timeline.tasks)
+
+
+def test_today_tasks_include_scheduled_events() -> None:
+    """Today's tasks contain both `[ ]` tasks and `>>>` events."""
+    parser: CommandParser = CommandParser()
+    parser.parse_commands(COMMANDS)
+    tasks = today_tasks(parser.timeline, date(2026, 10, 28))
+    assert [(task.time, task.to_text()) for task in tasks] == [
+        ("18:20–19:00", "walk"),
+        ("19:00–22:00", "speak French at Bistro"),
+        ("", "clean face"),
+    ]
