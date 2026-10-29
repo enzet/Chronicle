@@ -543,10 +543,14 @@ class SpeakEvent(Event):
     duration: Timedelta | None = None
     """Duration of the speaking event."""
 
+    place: Place | None = None
+    """Place where the speaking happened, e.g. a language club."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["speak"], "speak")
         .add_class_argument("language", Language)
         .add_class_argument("duration", Timedelta)
+        .add_object_argument("place", Place)
     )
 
     @override
