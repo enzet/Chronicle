@@ -1773,30 +1773,41 @@ class Task:
     comment: str = ""
     """Comment after `--`."""
 
+    is_scheduled: bool = False
+    """Whether the event is planned with `>>>`."""
+
     def to_text(self) -> str:
         """Return the task as plain text."""
         return unescape(_HTML_TAG_PATTERN.sub("", self.html))
 
 
 def today_tasks(timeline: Timeline, today: date) -> list[Task]:
-    """Return unfinished tasks for the day, the most important first.
+    """Return unfinished tasks for the day.
+
+    Events planned with `>>>` go first, then tasks by their markers.
 
     Tasks are taken for the calendar date: the day in the log starts when it
     is written, not at `DAY_THRESHOLD`.
     """
     tasks: list[Task] = []
-    for event in timeline.get_events():
+    scheduled: set[int] = {id(event) for event in timeline.tasks}
+    for event in [*timeline.get_events(), *timeline.tasks]:
         if not event.is_planned or event.time.get_lower().date() != today:
             continue
-        task = Task(event.to_html(timeline.objects, exclude={"tags"}))
+        task = Task(
+            event.to_html(timeline.objects, exclude={"tags"}),
+            is_scheduled=id(event) in scheduled,
+        )
         task.repeat = ", ".join(
             tag.replace("_", " ") for tag in sorted(event.tags)
         )
         if not event.time.is_assumed:
             start: datetime = event.time.get_lower()
-            end: datetime = event.time.get_upper()
+            end: datetime | None = (
+                event.time.end.get_lower() if event.time.end else None
+            )
             task.time = f"{start:%H:%M}"
-            if end - start > timedelta(minutes=1):
+            if end is not None and end > start:
                 task.time += f"–{end:%H:%M}"
         # Marker and comment are not parsed into the event.
         command: str = event.source[0] if event.source else ""
@@ -1808,7 +1819,10 @@ def today_tasks(timeline: Timeline, today: date) -> list[Task]:
         tasks.append(task)
     return sorted(
         tasks,
-        key=lambda task: task.marker.order if task.marker else len(TaskMarker),
+        key=lambda task: (
+            not task.is_scheduled,
+            task.marker.order if task.marker else len(TaskMarker),
+        ),
     )
 
 

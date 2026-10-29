@@ -12,7 +12,11 @@ from rich import box
 from rich.table import Table
 
 from chronicle.approximation import Approximation
-from chronicle.errors import ChronicleUnknownTypeError, ChronicleValueError
+from chronicle.errors import (
+    ChronicleError,
+    ChronicleUnknownTypeError,
+    ChronicleValueError,
+)
 from chronicle.event.common import PayEvent, SleepEvent, WeightEvent
 from chronicle.event.core import Event
 from chronicle.event.place import PlaceEvent
@@ -80,7 +84,7 @@ class Timeline:
         """Sorted (moment, weight) pairs, built lazily by get_weight."""
 
         self.tasks: list[Event] = []
-        """List of planned events."""
+        """Events planned with `>>>`, kept out of `events` and statistics."""
 
         self.objects: Objects = Objects()
         """Collection of event-related objects."""
@@ -113,6 +117,7 @@ class Timeline:
         *,
         is_task: bool = False,
         is_planned: bool = False,
+        is_scheduled: bool = False,
     ) -> None:
         """Parse string command describing an event.
 
@@ -120,7 +125,9 @@ class Timeline:
         :param tokens: tokens from the command
         :param context: parsing context (current date, etc.)
         :param is_task: whether the event is a task
-        :param is_task: whether the event didn't happen (planned event)
+        :param is_planned: whether the event didn't happen (planned event)
+        :param is_scheduled: whether the event is planned with `>>>`: it is
+            stored in `tasks` instead of `events`
         """
         if not command.strip():
             return
@@ -169,7 +176,10 @@ class Timeline:
                 time, command, parameters, self.objects, path, line_number
             )
             event.is_task = is_task
-            event.is_planned = is_planned
+            event.is_planned = is_planned or is_scheduled
+            if is_scheduled:
+                self.tasks.append(event)
+                return
             self.events.append(event)
             if isinstance(event, WeightEvent):
                 self._weight_cache = None
@@ -649,9 +659,13 @@ class CommandParser:
             if not tokens:
                 return
 
+        is_scheduled: bool = False
         if tokens[0] == ">>>":
-            # Skip planned event.
-            return
+            # Planned event, e.g. `>>> 18:00/19:00 walk`.
+            is_scheduled = True
+            tokens = tokens[1:]
+            if not tokens:
+                return
 
         if tokens[0] == "alias" and len(tokens) >= 4 and tokens[2] == "=":  # noqa: PLR2004
             # Store alias definition: alias <name> = <expansion>
@@ -702,15 +716,24 @@ class CommandParser:
                     parameters = parameters[1:]
 
         # Parse event.
-        self.timeline.parse_event_command(
-            command,
-            parameters,
-            self.context,
-            is_task=is_task,
-            is_planned=is_planned,
-            path=self.path,
-            line_number=line_number,
-        )
+        try:
+            self.timeline.parse_event_command(
+                command,
+                parameters,
+                self.context,
+                is_task=is_task,
+                is_planned=is_planned,
+                is_scheduled=is_scheduled,
+                path=self.path,
+                line_number=line_number,
+            )
+        except ChronicleError as error:
+            if not is_scheduled:
+                raise
+            # Plans may be rough notes: they should not break loading.
+            logger.warning(
+                "Cannot parse planned event `%s`: %s", command, error
+            )
 
     def parse_commands(self, commands: list[str]) -> None:
         for command in commands:
