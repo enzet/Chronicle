@@ -559,17 +559,21 @@ class Person(Object):
     name: str | None = None
     """Person name in the form of `<first name> <second name>`."""
 
+    birthday: Date | None = None
+    """Person birthday."""
+
     telegram: str | None = None
     """Telegram messenger unique identifier."""
 
-    birthday: Date | None = None
-    """Person birthday."""
+    whatsapp: str | None = None
+    """Whatsapp messenger unique identifier."""
 
     prefix: ClassVar[str | None] = "with"
     arguments: ClassVar[Arguments] = (
         Arguments(["person"], "person")
         .add(Argument("name"))
         .add(Argument("telegram", prefix="tg:"))
+        .add(Argument("whatsapp", prefix="wa:"))
         .add_class_argument("birthday", Date)
     )
 

@@ -471,21 +471,24 @@ class WriteEvent(Event):
         :param exclude: keys of arguments not to show, e.g. `tags`
         """
         text: str = "write"
+
         for argument in self.arguments.arguments:
             if argument.key in exclude:
                 continue
-            if (
-                argument.key == "person"
-                and self.service
-                and self.service.name == "Telegram"
-                and self.person
-                and self.person.telegram
-            ):
-                text += (
-                    f' to <a href="https://t.me/{self.person.telegram}">'
-                    f"{unwrap_language(self.person.name)}</a>"
-                )
-                continue
+            if argument.key == "person" and self.service and self.person:
+                name: str | None = unwrap_language(self.person.name)
+                if self.service.name == "Telegram" and self.person.telegram:
+                    text += (
+                        f' to <a href="https://t.me/{self.person.telegram}">'
+                        f"{name}</a>"
+                    )
+                    continue
+                if self.service.name == "WhatsApp" and self.person.whatsapp:
+                    text += (
+                        f' to <a href="https://wa.me/{self.person.whatsapp}">'
+                        f"{name}</a>"
+                    )
+                    continue
             if hasattr(self, argument.key) and getattr(self, argument.key):
                 string: str = argument.html_printer(
                     objects, getattr(self, argument.key)
@@ -1046,3 +1049,10 @@ class SmokeEvent(Event):
             )
         )
     )
+
+    @override
+    def register_summary(
+        self, summary: Summary, ratio: float = 1.0, *, is_main: bool = True
+    ) -> None:
+        if is_main:
+            summary.register_smoking(self.count)
