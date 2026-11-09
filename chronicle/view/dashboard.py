@@ -7,11 +7,13 @@ sparkline, a daily heatmap strip ending with the current score, and today's
 value.
 """
 
+import functools
 import hashlib
 import itertools
 import math
 import random
 import re
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -774,8 +776,6 @@ def daily_r(metric: MetricData, days: int) -> list[float | None]:
         index = count - days + i
         if index < 0:
             result.append(None)
-        elif smoothed[index] == 0.0:
-            result.append(0.0)
         else:
             thresholds = (
                 series[index]
@@ -846,6 +846,111 @@ def heatmap_html(rs: list[float | None]) -> str:
         f' preserveAspectRatio="none">{rects}</svg>'
         f'<span class="now num" style="background:{r_color(rs[-1])}">'
         f"{_score_text(rs[-1])}</span></span>"
+    )
+
+
+def chart_html(metric: MetricData, rs: list[float | None]) -> str:
+    """Return a chart of the values the heatmap strip is colored by.
+
+    Days are aligned with the strip: past days, then a wide slot for today.
+    Bars are daily values, the line is the moving average colored with its
+    score, and the band is the healthy range from soft min to soft max.
+    """
+    days: int = len(rs)
+    all_values: list[float] = [*metric.values, metric.today]
+    values: list[float] = all_values[-days:]
+    smoothed: list[float] = make_ema(all_values, metric.alpha)[-days:]
+    offset: int = days - len(values)  # Days before the first value.
+    series = metric.thresholds_series
+    first: int = len(all_values) - len(values)
+
+    def thresholds(index: int) -> Thresholds:
+        """Return thresholds for the value with the index in `values`."""
+        position: int = first + index
+        if series and position < len(series):
+            return series[position]
+        return metric.thresholds
+
+    bands: list[tuple[float, float]] = [
+        (ts.soft_min or 0.0, ts.soft_max if ts.soft_max is not None else 0.0)
+        for ts in (thresholds(i) for i in range(len(values)))
+    ]
+    top: float = (
+        max([*values, *smoothed, *(high for _, high in bands), 0.0]) * 1.1
+    )
+    if top <= 0 or not values:
+        return ""
+    height: float = 60.0
+
+    def y(value: float) -> float:
+        return height - max(0.0, min(value, top)) / top * height
+
+    def svg(width: int, parts: list[str]) -> str:
+        return (
+            f'<svg viewBox="0 0 {width} {height:.0f}"'
+            f' preserveAspectRatio="none">{"".join(parts)}</svg>'
+        )
+
+    def band(start: float, end: float, low: float, high: float) -> str:
+        if high <= low:
+            return ""
+        return (
+            f'<rect class="band" x="{start:.2f}" width="{end - start:.2f}"'
+            f' y="{y(high):.2f}" height="{y(low) - y(high):.2f}"/>'
+        )
+
+    def bar(x: float, value: float, title: str) -> str:
+        if value <= 0:
+            return ""
+        return (
+            f'<rect class="day" x="{x + 0.15:.2f}" width="0.7"'
+            f' y="{y(value):.2f}" height="{height - y(value):.2f}">'
+            f"<title>{title}</title></rect>"
+        )
+
+    def line(
+        x1: float, y1: float, x2: float, y2: float, r: float | None
+    ) -> str:
+        return (
+            f'<line x1="{x1:.2f}" y1="{y1:.2f}" x2="{x2:.2f}" y2="{y2:.2f}"'
+            f' stroke="{r_color(r)}"/>'
+        )
+
+    unit: str = f" {metric.unit}" if metric.unit else ""
+    today: date = (
+        datetime.now().astimezone() - timedelta(hours=DAY_THRESHOLD)
+    ).date()
+
+    def title(index: int) -> str:
+        day: date = today - timedelta(days=len(values) - 1 - index)
+        return escape(
+            f"{day:%b %-d}: {_format_number(values[index])}{unit}"
+            f" · average {_format_number(smoothed[index])}{unit}"
+        )
+
+    past_count: int = days - 1
+    last: int = len(values) - 1
+    past: list[str] = [
+        band(offset + i, offset + i + 1, *bands[i]) for i in range(last)
+    ]
+    past += [bar(offset + i, values[i], title(i)) for i in range(last)]
+    for i in range(last):
+        # The line goes through the middle of days and reaches today's slot.
+        x1: float = offset + i + 0.5
+        x2: float = x1 + 1 if i < last - 1 else past_count
+        past.append(
+            line(x1, y(smoothed[i]), x2, y(smoothed[i + 1]), rs[offset + i + 1])
+        )
+    now: list[str] = [
+        band(0, 1, *bands[last]),
+        bar(0, values[last], title(last)),
+        line(0, y(smoothed[last]), 1, y(smoothed[last]), rs[-1]),
+    ]
+    return (
+        f'<span class="plot">{svg(past_count, past)}'
+        f'<span class="now">{svg(1, now)}</span></span>'
+        f'<span class="scale num"><span>{_format_number(top)}'
+        f"<small>{escape(unit)}</small></span><span>0</span></span>"
     )
 
 
@@ -1048,6 +1153,114 @@ def _exercises_html(sport_viewer: SportViewer, group: str) -> str:
     return f'<div class="exercises">{links}</div>'
 
 
+MUSCLES_SVG_PATH: Path = Path(__file__).parent / "muscles.svg"
+"""Muscle shapes, editable in Inkscape. See the comment in the file."""
+
+_SVG_NAMESPACE: str = "{http://www.w3.org/2000/svg}"
+
+
+@dataclass
+class BodyShape:
+    """Shape of the left half of a body figure, mirrored for the right half."""
+
+    path: str
+    """SVG path commands in a 100 × 210 figure."""
+
+    group: str | None = None
+    """Muscle group, e.g. `chest/upper`, or `None` for a body part."""
+
+    transform: str = ""
+    """SVG transform of the path, if any."""
+
+
+@functools.cache
+def load_body_shapes() -> dict[str, list[BodyShape]]:
+    """Load shapes of the front and back figures from `muscles.svg`.
+
+    Body parts go first so that muscles are drawn over them.
+    """
+    root = ET.parse(MUSCLES_SVG_PATH).getroot()  # noqa: S314
+    elements = {element.get("id"): element for element in root.iter()}
+    shapes: dict[str, list[BodyShape]] = {}
+    for view in ("front", "back"):
+        shapes[view] = []
+        for kind in ("parts", "muscles"):
+            container = elements.get(f"{view}-{kind}")
+            if container is None:
+                message = f"No `{view}-{kind}` group in `{MUSCLES_SVG_PATH}`."
+                raise ValueError(message)
+            for path in container.iter(f"{_SVG_NAMESPACE}path"):
+                group: str | None = None
+                if kind == "muscles":
+                    # `front-core-abs-2` is the second shape of `core/abs`.
+                    name: str = path.get("id", "").removeprefix(f"{view}-")
+                    name = re.sub(r"-\d+$", "", name)
+                    group = name.replace("-", "/", 1)
+                shapes[view].append(
+                    BodyShape(
+                        path.get("d", ""), group, path.get("transform", "")
+                    )
+                )
+    return shapes
+
+
+def _muscle_map_html(
+    section: MetricsSection, rs: dict[str, list[float | None]]
+) -> str:
+    """Return front and back body figures with muscles colored by score.
+
+    Body parts and muscles without a metric are drawn in gray.
+    """
+    labels: dict[str, str] = {}
+    scores: dict[str, float | None] = {}
+    for metric in section.metrics:
+        if metric.key.startswith("muscle_") and metric.key.endswith("_day"):
+            group = metric.key.removeprefix("muscle_").removesuffix("_day")
+            labels[group] = metric.label
+            scores[group] = rs[metric.key][-1]
+    if not scores:
+        return ""
+
+    def figure(shapes: list[BodyShape], name: str) -> str:
+        parts: list[str] = [
+            f'<svg class="body" viewBox="5 0 90 206" aria-label="{name}">'
+        ]
+        for shape in shapes:
+            attributes: str
+            title: str = ""
+            if shape.group is None:
+                attributes = ' class="part"'
+            elif shape.group not in scores:
+                attributes = ' class="muscle"'
+            else:
+                score: float | None = scores[shape.group]
+                attributes = f' fill="{r_color(score)}"'
+                title = (
+                    f"<title>{escape(labels[shape.group])}: "
+                    f"{_score_text(score)}</title>"
+                )
+            for transform in (
+                shape.transform,
+                f"matrix(-1 0 0 1 100 0) {shape.transform}".strip(),
+            ):
+                transform_attribute: str = (
+                    f' transform="{escape(transform)}"' if transform else ""
+                )
+                parts.append(
+                    f'<path d="{escape(shape.path)}"{attributes}'
+                    f"{transform_attribute}>{title}</path>"
+                )
+        parts.append("</svg>")
+        return "".join(parts)
+
+    shapes: dict[str, list[BodyShape]] = load_body_shapes()
+    return (
+        '<div class="muscles">'
+        f"{figure(shapes['front'], 'Front')}{figure(shapes['back'], 'Back')}"
+        "</div>"
+    )
+
+
 def _section_html(
     section: MetricsSection,
     rs_by_metric: dict[str, list[float | None]],
@@ -1083,6 +1296,9 @@ def _section_html(
         axis.append('<span class="r">Score</span>')
     axis.append('<span class="today">Value</span>')
 
+    # Cells before the heatmap column, for aligning charts with it.
+    chart_column: int = 2 if show_graphs else 1
+
     def current(metric: MetricData) -> float:
         value = rs_by_metric[metric.key][-1]
         return value if value is not None else _MAX_R
@@ -1111,12 +1327,19 @@ def _section_html(
             group = metric.key.removeprefix("muscle_").removesuffix("_day")
             exercises = _exercises_html(sport_viewer, group)
         if exercises:
-            rows.append(
+            row = (
                 f'<details class="metric"><summary class="row">{row}</summary>'
                 f"{exercises}</details>"
             )
         else:
-            rows.append(f'<div class="row">{row}</div>')
+            row = f'<div class="row">{row}</div>'
+        if show_heatmap and (chart := chart_html(metric, rs)):
+            # Shown by clicking the heatmap strip.
+            row += (
+                '<div class="row chart" hidden>'
+                f"{'<span></span>' * chart_column}{chart}</div>"
+            )
+        rows.append(f'<div class="metric-block">{row}</div>')
 
     score_text = "" if score is None else f"{score:.2f}"
     return (
@@ -1124,6 +1347,7 @@ def _section_html(
         f"<h2>{escape(section.label)}"
         f'<span class="score num" style="color:{r_color(score)}">'
         f"{score_text}</span></h2>"
+        f"{_muscle_map_html(section, rs_by_metric)}"
         f'<div class="row axis">{"".join(axis)}</div>'
         f"{''.join(rows)}</section>"
     )

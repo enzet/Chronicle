@@ -2,13 +2,13 @@
   --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #86868b;
   --sep: rgba(0, 0, 0, .07); --empty: rgba(0, 0, 0, .05);
   --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 6px 20px rgba(0, 0, 0, .04);
-  --link: #0071e3;
+  --link: #0071e3; --muscle: rgba(0, 0, 0, .12);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #000000; --card: #1c1c1e; --text: #f5f5f7; --muted: #98989d;
     --sep: rgba(255, 255, 255, .09); --empty: rgba(255, 255, 255, .07);
-    --shadow: none; --link: #2997ff;
+    --shadow: none; --link: #2997ff; --muscle: rgba(255, 255, 255, .16);
   }
 }
 * { box-sizing: border-box; }
@@ -268,3 +268,31 @@ svg.weight .dot { fill: var(--muted); opacity: .55; }
 .tasks .task.urgent .label i { box-shadow: inset 0 0 0 1.5px #007aff; }
 .tasks .task.promised .label i { box-shadow: inset 0 0 0 1.5px #ff9500; }
 .tasks .task .today { font-size: 11px; }
+
+.metric-block .heat { cursor: pointer; }
+.row.chart[hidden] { display: none; }
+.row.chart { align-items: stretch; padding: 2px 0 10px; }
+.chart .plot { display: flex; height: 60px; }
+.chart .plot svg {
+  display: block; width: 100%; height: 100%; overflow: visible;
+}
+.chart .plot > svg { flex: 1; min-width: 0; }
+.chart .plot .now { flex: none; width: 25px; }
+.chart .band { fill: var(--empty); }
+.chart .day { fill: var(--muted); opacity: .35; }
+.chart line {
+  stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke;
+}
+.chart .scale {
+  grid-column: auto / -1; display: flex; flex-direction: column;
+  justify-content: space-between; font-size: 10px; color: var(--muted);
+}
+.chart .scale small { font-size: 10px; }
+
+.muscles {
+  display: flex; justify-content: center; gap: 24px; padding: 4px 0 12px;
+}
+.muscles svg.body { display: block; height: 200px; width: auto; }
+.body path { stroke: var(--card); stroke-width: .6; stroke-linejoin: round; }
+.body .part { fill: var(--empty); }
+.body .muscle { fill: var(--muscle); }

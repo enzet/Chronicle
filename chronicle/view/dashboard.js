@@ -32,3 +32,16 @@ document.querySelectorAll("details").forEach(function (details) {
   details.addEventListener("toggle", fitSegmentLabels);
 });
 fitSegmentLabels();
+
+
+// Shows the chart of the metric values when its heatmap strip is clicked.
+document.querySelectorAll(".metric-block .heat").forEach(function (heat) {
+  heat.addEventListener("click", function (event) {
+    var chart = heat.closest(".metric-block").querySelector(".chart");
+    if (!chart) return;
+    // Do not open exercises of the row.
+    event.preventDefault();
+    event.stopPropagation();
+    chart.hidden = !chart.hidden;
+  });
+});

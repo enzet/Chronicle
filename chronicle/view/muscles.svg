@@ -1,0 +1,841 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+Muscle shapes for the dashboard body figures.
+
+Only the left half of each figure is used: paths in `front-half` and
+`back-half`. The right half is a mirrored clone for preview, it is
+generated in the dashboard.
+
+Paths in `*-muscles` are muscle groups. Identifier is
+`<view>-<group>[-<number>]`, e.g. `front-chest-upper` is the `chest/upper`
+group, `front-core-abs-2` is the second shape of `core/abs`. Paths in
+`*-parts` are body parts that are not trained.
+
+Only `d` and `transform` of paths are used, transforms of groups are ignored.
+-->
+
+<svg
+   width="400"
+   height="420"
+   viewBox="0 0 200 210"
+   version="1.1"
+   id="svg2"
+   sodipodi:docname="muscles.svg"
+   inkscape:version="1.4.2 (ebf0e940, 2025-05-08)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs2">
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect34"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect33"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect32"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect31"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect30"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect29"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect28"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect27"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect26"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,1.5,0,1 @ F,0,0,1,0,1.5,0,1 @ F,0,0,1,0,1.5,0,1 @ F,0,0,1,0,1.5,0,1"
+       radius="3"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect25"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect24"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,0.20005972,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect23"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,6.3462728,0,1 @ F,0,0,1,0,8.5838238,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect22"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect21"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect20"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect19"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect18"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect17"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect16"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,2,0,1 @ F,0,0,1,0,2,0,1 @ F,0,0,1,0,2,0,1 @ F,0,0,1,0,2,0,1"
+       radius="4"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect15"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,1,0,1 @ F,0,0,1,0,1,0,1 @ F,0,0,1,0,1,0,1 @ F,0,0,1,0,1,0,1"
+       radius="2"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect14"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect13"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect12"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect11"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect10"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect9"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect8"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1"
+       radius="5"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect7"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1"
+       radius="5"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect6"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1"
+       radius="5"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect5"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1"
+       radius="5"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect4"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1 @ F,0,0,1,0,2.5,0,1"
+       radius="5"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect3"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
+       id="path-effect2"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+  </defs>
+  <sodipodi:namedview
+     id="namedview2"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="2.1003218"
+     inkscape:cx="219.49017"
+     inkscape:cy="178.30601"
+     inkscape:window-width="1400"
+     inkscape:window-height="798"
+     inkscape:window-x="0"
+     inkscape:window-y="30"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="front-muscles" />
+  <style
+     id="style1">
+    .parts path { fill: #dddddd; }
+    .muscles path { fill: #ff8a80; stroke: #ffffff; stroke-width: 0.6; }
+  </style>
+  <g
+     id="front">
+    <g
+       id="front-half">
+      <g
+         id="front-parts"
+         class="parts">
+        <path
+           id="front-collar"
+           d="m 43.260549,29.032229 c -4.012506,0.964981 -7.900841,1.362858 -11.145394,1.98833 -1.625963,0.313446 -1.587618,0.905248 0.04998,1.15711 l 12.204829,1.877092 a 2.1232819,2.1232819 134.03289 0 0 2.409281,-2.492018 l -0.07207,-0.382259 c -0.30699,-1.628165 -1.836038,-2.53559 -3.446622,-2.148255 z"
+           inkscape:path-effect="#path-effect28"
+           inkscape:original-d="m 46.151316,28.23243 c -6.308992,2 -12.617983,2.15587 -16.951316,3.489203 l 18.135101,2.789164 z"
+           sodipodi:nodetypes="cccc" />
+        <path
+           id="front-hand"
+           d="m 10.684203,100.83631 c -0.3815,1.59369 -0.436382,3.06177 -0.164646,4.40422 0.326742,1.6142 2.651589,2.82953 3.910102,1.80426 1.337316,-1.08947 2.250596,-3.11089 2.739839,-6.06426 C 17.440168,99.346607 16.156854,98 14.5,98 c -1.574038,0 -3.43056,1.227003 -3.815797,2.83631 z"
+           sodipodi:nodetypes="cccc"
+           inkscape:original-d="m 11.65,98 c -1.7333333,4 -1.7333333,7.33333 0,10 3.466667,0 5.416667,-3.33333 5.85,-10 z"
+           inkscape:path-effect="#path-effect27" />
+        <path
+           id="front-hip"
+           d="m 36.746542,88.473816 c 0.902177,1.243057 1.804354,2.370528 2.706531,3.382413 1.102176,1.236202 2.686784,3.367484 3.706564,4.670339 0.844302,1.078666 1.793924,1.968297 2.848865,2.668893 C 47.384567,100.10932 48.7,101.84315 48.7,103.5 c 0,0.5523 -1.212945,0.40726 -2.789688,-0.0983 -3.739148,-1.19883 -7.393693,-1.21633 -10.589012,0.64457 -1.428081,0.83168 -2.407172,0.4812 -2.390939,-1.17551 0.05196,-5.302581 0.572869,-9.68357 1.455757,-13.945292 0.336095,-1.622339 1.387333,-1.792449 2.360424,-0.451682 z"
+           sodipodi:nodetypes="cccccc"
+           inkscape:path-effect="#path-effect29"
+           inkscape:original-d="m 35.05,86 c 2.166667,3.333333 4.333333,6 6.5,8 1.733333,3.333333 4.116667,5.5 7.15,6.5 v 4 C 43.042399,101.87825 37.366142,101.54232 32.949415,105.87061 32.776082,97.870615 33.576667,92 35.05,86 Z" />
+        <path
+           id="front-knee"
+           d="m 35.756243,153.65256 c 0.829179,-0.20341 1.658357,-0.20341 2.487535,0 1.597576,0.39192 2.981101,2.75148 2.486446,4.31927 -0.215959,0.68447 -0.571261,1.26176 -1.065907,1.73186 -1.186157,1.12729 -4.140152,1.03067 -5.210292,-0.20018 -0.379234,-0.4362 -0.678807,-0.95409 -0.898718,-1.55369 -0.567613,-1.54763 0.603347,-3.90535 2.200936,-4.29726 z"
+           inkscape:path-effect="#path-effect31"
+           inkscape:original-d="m 33.1,155 q 3.9,-3 7.8,0 0.65,5 -3.9,6 -3.9,-1 -3.9,-6 z" />
+        <path
+           id="front-foot"
+           d="m 36.1,197 1.15,0 a 3.7196091,3.7196091 38.887439 0 1 3.63526,2.93197 l 0.02948,0.13606 A 2.4196091,2.4196091 128.88744 0 1 38.55,203 H 33.5 a 1.9695565,1.9695565 56.714346 0 1 -1.807178,-2.75267 l 0.214356,-0.49466 A 4.5695565,4.5695565 146.71435 0 1 36.1,197 Z"
+           inkscape:path-effect="#path-effect32"
+           inkscape:original-d="m 33.1,197 h 7.15 l 1.3,6 H 30.5 Z" />
+      </g>
+      <g
+         id="front-muscles"
+         class="muscles">
+        <path
+           id="front-shoulders-side"
+           d="m 24.998357,33.752912 c -4.084863,1.375527 -6.776752,3.822574 -8.075667,7.341139 -0.572736,1.551457 -0.349914,4.196328 0.109929,5.788092 l 0.934762,3.235714 c 0.459843,1.591764 2.280884,3.58556 2.715175,2.630752 0.07633,-0.167815 0.372808,-1.635525 0.539631,-3.282721 0.224397,-2.215667 0.410705,-4.996322 0.693311,-7.127215 0.217003,-1.636235 1.519962,-3.948497 2.576839,-5.224497 l 1.494018,-1.803773 c 1.056877,-1.276 0.581035,-2.085843 -0.987998,-1.557491 z"
+           inkscape:path-effect="#path-effect11"
+           inkscape:original-d="m 27.9,33 c -6.933333,1.333333 -10.833333,5 -11.7,11 l 2.6,9 c 0.375374,-2.598745 1.476479,1.440325 1.988636,-0.56786 0.670315,-2.628326 0.807471,-11.117974 1.790056,-13.007561 z"
+           sodipodi:nodetypes="cccccc" />
+        <path
+           id="front-shoulders-front"
+           d="m 27.603125,34.754973 c -1.436663,0.572629 -2.515435,1.389969 -3.236317,2.452021 -0.921926,1.358243 -1.341341,4.096355 -1.741672,5.704118 l -1.410085,5.66301 c -0.400331,1.607763 0.424038,2.213313 1.788591,1.273865 2.494868,-1.717631 4.884533,-3.649273 6.808992,-5.602922 1.162071,-1.179698 1.771931,-3.570821 1.506178,-5.206223 l -0.337624,-2.077684 c -0.265753,-1.635402 -1.842225,-2.818344 -3.378063,-2.206185 z"
+           inkscape:path-effect="#path-effect10"
+           inkscape:original-d="m 30.5,34 c -4.333333,0.666667 -6.716667,2.666667 -7.15,6 L 20.490187,51.485234 C 24.823521,48.818567 29.2,45.333333 31.8,42 Z"
+           sodipodi:nodetypes="ccccc" />
+        <path
+           id="front-chest-upper"
+           d="m 45.7,35 h -9.6 c -1.656854,0 -3.570585,1.249295 -3.773338,2.887983 -0.04531,0.366217 -0.07412,0.740896 -0.08644,1.124035 C 32.187089,40.665443 33.793146,42 35.45,42 H 45.7 a 3,3 135 0 0 3,-3 v -1 a 3,3 45 0 0 -3,-3 z"
+           inkscape:path-effect="#path-effect2"
+           inkscape:original-d="M 48.7,35 H 33.1 q -1.3,3 -0.65,7 H 48.7 Z" />
+        <path
+           id="front-chest-mid"
+           d="M 45.7,43 H 35.45 c -1.656854,0 -3.025832,1.34884 -2.835961,2.993864 0.238185,2.063617 0.735754,3.887802 1.492706,5.472556 0.712423,1.491527 2.808978,3.125514 4.396446,3.594879 2.423611,0.716587 4.847222,0.911823 7.270833,0.585707 C 47.41425,55.426301 48.7,53.656854 48.7,52 v -6 a 3,3 45 0 0 -3,-3 z"
+           inkscape:path-effect="#path-effect3"
+           inkscape:original-d="M 48.7,43 H 32.45 q 0,7 3.25,11 6.5,3 13,1 z" />
+        <path
+           id="front-arms-biceps"
+           d="m 19.587895,55.388029 c -1.586213,2.423926 -2.500905,4.962642 -2.744075,7.616147 -0.150992,1.647648 0.365411,4.315734 1.211446,5.736351 0.678354,1.139055 1.486074,1.97957 2.423163,2.521544 1.417456,0.819799 3.623588,-0.381373 4.365007,-1.862111 1.503664,-3.003067 2.325704,-6.137216 2.46612,-9.402447 0.07114,-1.654279 -1.168296,-3.755626 -2.535997,-4.690806 l -0.897118,-0.613414 c -1.367701,-0.93518 -3.381982,-0.690602 -4.288546,0.694736 z"
+           inkscape:path-effect="#path-effect12"
+           inkscape:original-d="m 21.4,53 q -5.2,6 -4.55,13 1.95,6 6.5,6 4.55,-7 3.9,-15 z" />
+        <path
+           id="front-arms-forearms"
+           d="m 15.458907,76.657006 c -2.16262,4.583558 -3.404322,9.698415 -3.725104,15.344571 -0.09397,1.653963 1.169816,3.480584 2.716234,4.07536 1.325486,0.509803 3.142478,-0.198277 3.953879,-1.642522 3.157475,-5.620119 4.819578,-11.431954 4.986308,-17.435502 C 23.436208,75.343148 22.006854,74 20.35,74 h -0.5 c -1.656854,0 -3.684301,1.158997 -4.391093,2.657006 z"
+           inkscape:path-effect="#path-effect13"
+           inkscape:original-d="m 16.85,74 q -5.2,9 -5.2,21 l 5.2,2 Q 24,86 23.35,74 Z" />
+        <path
+           id="front-core-abs-1"
+           d="m 44.85,58 1.85,0 a 2.5,2.5 45 0 1 2.5,2.5 V 63 a 2.5,2.5 135 0 1 -2.5,2.5 H 44.85 A 2.5,2.5 45 0 1 42.35,63 v -2.5 a 2.5,2.5 135 0 1 2.5,-2.5 z"
+           inkscape:path-effect="#path-effect5"
+           inkscape:original-d="m 42.35,58 h 6.85 v 7.5 h -6.85 z"
+           sodipodi:nodetypes="ccccc" />
+        <path
+           id="front-core-abs-2"
+           d="m 44.85,66.5 h 1.85 a 2.5,2.5 45 0 1 2.5,2.5 v 2.25 a 2.5,2.5 135 0 1 -2.5,2.5 h -1.85 a 2.5,2.5 45 0 1 -2.5,-2.5 V 69 a 2.5,2.5 135 0 1 2.5,-2.5 z"
+           inkscape:path-effect="#path-effect6"
+           inkscape:original-d="m 42.35,66.5 h 6.85 v 7.25 h -6.85 z"
+           sodipodi:nodetypes="ccccc" />
+        <path
+           id="front-core-abs-3"
+           d="m 44.85,74.75 h 1.85 a 2.5,2.5 45 0 1 2.5,2.5 V 79.5 A 2.5,2.5 135 0 1 46.7,82 h -1.85 a 2.5,2.5 45 0 1 -2.5,-2.5 v -2.25 a 2.5,2.5 135 0 1 2.5,-2.5 z"
+           inkscape:path-effect="#path-effect7"
+           inkscape:original-d="M 42.35,74.75 H 49.2 V 82 h -6.85 z"
+           sodipodi:nodetypes="ccccc" />
+        <path
+           id="front-core-abs-4"
+           d="m 44.85,83 h 1.85 a 2.5,2.5 45 0 1 2.5,2.5 v 11 c 0,1.380712 -1.010671,2.003144 -2.136583,1.205972 C 45.757648,96.781458 44.497832,95.612956 43.525004,94.200465 42.743554,93.065843 42.35,90.880712 42.35,89.5 v -4 a 2.5,2.5 135 0 1 2.5,-2.5 z"
+           inkscape:path-effect="#path-effect8"
+           inkscape:original-d="M 42.35,83 H 49.2 V 99 C 46.6,97.666667 43.65,95.333333 42.35,92 Z"
+           sodipodi:nodetypes="ccccc" />
+        <path
+           id="front-core-obliques"
+           d="m 38.458276,57.463357 c -1.164389,-0.255909 -2.461163,0.599931 -2.814565,1.934467 -1.40397,5.301744 -1.892633,11.005821 -1.465989,17.11223 0.09623,1.37727 0.52623,3.567827 0.964111,4.877159 1.204391,3.601317 2.591877,6.498423 4.162458,8.691319 C 40.107495,91.19999 40.9,90.880712 40.9,89.5 v -29 a 3.1091177,3.1091177 51.197703 0 0 -2.441724,-3.036643 z"
+           inkscape:path-effect="#path-effect4"
+           inkscape:original-d="M 40.9,58 36.35,57 Q 33.1,67 34.4,79 37,88 40.9,92 Z" />
+        <path
+           id="front-legs-quads"
+           d="m 42.489456,103.53602 c -3.13633,-0.21761 -5.791977,0.5508 -7.966941,2.30522 -1.286408,1.03767 -2.31532,3.48007 -2.566223,5.11777 -1.550408,10.11982 -1.726553,20.47457 -0.528434,31.06423 0.186264,1.64631 1.000186,4.17316 1.987962,5.5019 1.409542,1.8961 2.93099,3.18963 4.564342,3.8806 1.515603,0.64116 3.275152,-0.70138 3.661887,-2.31241 1.512773,-6.30179 2.50864,-13.0012 2.9876,-20.09823 0.111562,-1.65306 0.210018,-4.33766 0.258949,-5.99379 l 0.472804,-16.00262 c 0.04893,-1.65613 -1.220894,-3.34811 -2.871946,-3.46267 z"
+           inkscape:path-effect="#path-effect9"
+           inkscape:original-d="m 45.45,104 q -8.45,-2 -13,4 -3.25,18 -0.65,37 3.9,7 9.1,7 3.25,-12 3.9,-26 z" />
+        <path
+           id="front-legs-adductors"
+           d="m 47.715779,104.82305 -1.364207,-0.24525 c -0.54357,-0.0977 -0.972891,0.27062 -0.958312,0.82271 0.226727,8.58613 0.511391,15.88926 -0.459252,23.8622 -0.06672,0.54803 0.315484,1.0611 0.861064,1.1469 0.518023,0.0815 1.027217,-0.29123 1.133399,-0.83321 2.168948,-11.07083 1.806766,-15.8559 1.773737,-23.57825 -0.0024,-0.55126 -0.442859,-1.07737 -0.986429,-1.1751 z"
+           inkscape:path-effect="#path-effect15"
+           inkscape:original-d="m 48.7,105 -3.332649,-0.59915 c 0.237901,9.38211 0.602453,17.18017 -0.560139,25.85341 l 1.925808,0.30285 C 49.216968,118.29615 48.7,113.55827 48.7,105 Z"
+           sodipodi:nodetypes="ccccc" />
+        <path
+           id="front-calves"
+           d="m 32.544603,166.94777 c -1.012628,6.30058 -0.992408,12.9984 0.06066,20.09347 0.243236,1.63881 1.462921,3.88971 2.657236,5.03809 l 0.875002,0.84134 c 1.194315,1.14838 2.505643,0.7803 2.869274,-0.83609 1.832445,-8.14541 2.529572,-16.50916 2.09138,-25.09124 C 41.013671,165.3387 39.556854,164 37.9,164 h -1.8 c -1.656854,0 -3.292514,1.31211 -3.555397,2.94777 z"
+           inkscape:path-effect="#path-effect14"
+           inkscape:original-d="m 33.1,164 q -2.6,12 0,26 l 5.2,5 q 3.9,-15 2.6,-31 z" />
+      </g>
+    </g>
+    <use
+       xlink:href="#front-half"
+       href="#front-half"
+       transform="matrix(-1,0,0,1,100,0)"
+       opacity="0.6"
+       id="use1" />
+  </g>
+  <g
+     id="back"
+     transform="translate(100,0)">
+    <g
+       id="back-half">
+      <g
+         id="back-parts"
+         class="parts">
+        <path
+           id="back-hand"
+           d="m 10.684203,100.83631 c -0.3815,1.5937 -0.436382,3.06177 -0.164647,4.40422 0.326743,1.6142 2.65159,2.82953 3.910103,1.80426 1.337315,-1.08948 2.250595,-3.11089 2.739839,-6.06426 C 17.440168,99.346607 16.156854,98 14.5,98 c -1.574038,0 -3.430559,1.227003 -3.815797,2.83631 z"
+           inkscape:path-effect="#path-effect30"
+           inkscape:original-d="m 11.65,98 q -2.6,6 0,10 5.2,0 5.85,-10 z" />
+        <path
+           id="back-knee"
+           d="m 35.938675,155.07406 c 0.70755,-0.0987 1.415099,-0.0987 2.122649,0 1.633226,0.22792 2.980756,2.40664 2.124338,3.80026 -0.162777,0.26488 -0.353373,0.50836 -0.571789,0.73044 -1.147429,1.16669 -4.080326,1.16669 -5.227757,-1e-5 -0.218415,-0.22208 -0.409011,-0.46556 -0.571787,-0.73045 -0.856408,-1.39361 0.491121,-3.57232 2.124346,-3.80024 z"
+           inkscape:path-effect="#path-effect34"
+           inkscape:original-d="m 33.1,156 q 3.9,-2 7.8,0 0,4 -3.9,5 -3.9,-1 -3.9,-5 z" />
+        <path
+           id="back-foot"
+           d="m 36.1,197 1.15,0 a 3.7196091,3.7196091 38.887439 0 1 3.63526,2.93197 l 0.02948,0.13606 A 2.4196091,2.4196091 128.88744 0 1 38.55,203 H 33.5 a 1.9695565,1.9695565 56.714346 0 1 -1.807178,-2.75267 l 0.214356,-0.49466 A 4.5695565,4.5695565 146.71435 0 1 36.1,197 Z"
+           inkscape:path-effect="#path-effect33"
+           inkscape:original-d="m 33.1,197 h 7.15 l 1.3,6 H 30.5 Z" />
+      </g>
+      <g
+         id="back-muscles"
+         class="muscles">
+        <path
+           id="back-back-horizontal"
+           d="m 46.730769,27.153846 -0.461538,0.192308 c -1.529404,0.637251 -4.048826,1.562257 -5.621167,2.084639 -2.266968,0.753159 -4.533935,1.537994 -6.800903,2.354505 -3.297513,1.18769 -3.192559,3.10895 -0.29837,5.06884 4.799695,3.250262 8.205427,7.931025 11.375501,12.883793 C 47.479838,53.730592 49.5,53.156891 49.5,48.416176 V 29 a 2,2 33.690068 0 0 -2.769231,-1.846154 z"
+           sodipodi:nodetypes="ccccc"
+           inkscape:path-effect="#path-effect23"
+           inkscape:original-d="m 49.5,26 -6,2.5 C 38.3,30.166667 33.1,32 27.9,34 38.790044,37.853436 43.595062,47.915481 49.5,57 Z" />
+        <path
+           id="back-shoulders-side"
+           d="m 23.696758,34.239174 c -3.377464,1.215611 -5.645764,3.497724 -6.804902,6.846341 -0.541158,1.563344 -0.276708,4.191862 0.235402,5.767587 l 0.745484,2.293796 c 0.51211,1.575725 1.129636,1.523484 1.498704,-0.09146 0.612976,-2.682206 1.421905,-5.0127 2.426788,-6.991482 0.74945,-1.475792 2.191484,-3.744977 2.980615,-5.201836 l 0.392302,-0.724248 c 0.789131,-1.456859 0.08241,-2.459024 -1.474393,-1.898702 z"
+           inkscape:path-effect="#path-effect20"
+           inkscape:original-d="M 26.6,33.5 Q 17.5,35 16.2,44 l 2.6,8 q 1.3,-8 4.55,-12.5 z" />
+        <path
+           id="back-shoulders-rear"
+           d="m 25.264428,36.413948 c -1.019195,0.754271 -1.802828,1.663858 -2.3509,2.728759 -0.754397,1.46579 0.267238,3.582143 1.662109,4.476291 0.759057,0.486575 2.445228,0.069 3.715514,-0.99456 1.004783,-0.841263 1.918069,-1.659065 2.739857,-2.453405 1.190908,-1.151133 0.905579,-2.842233 -0.529565,-3.6702 l -0.0029,-0.0017 C 29.063413,35.6712 26.592195,35.431312 25.264428,36.413948 Z"
+           inkscape:path-effect="#path-effect19"
+           inkscape:original-d="m 27.9,35 q -5.2,2 -5.85,7 l 3.9,2.5 Q 30.5,41 33.1,38 Z" />
+        <path
+           id="back-arms-triceps"
+           d="m 20.01987,48.662512 c -2.11538,4.582079 -3.195588,9.695015 -3.240623,15.338809 -0.01322,1.656533 0.854137,4.123131 2.141634,5.160232 0.941988,0.758787 1.883976,1.211293 2.825964,1.357518 1.609518,0.249845 3.328244,-1.795036 3.734795,-3.400924 1.27066,-5.019144 1.728498,-10.395572 1.373515,-16.129285 -0.102374,-1.653541 -1.508774,-3.471023 -3.055192,-4.065799 -1.325486,-0.509803 -3.085861,0.235689 -3.780093,1.739449 z"
+           inkscape:path-effect="#path-effect21"
+           inkscape:original-d="m 21.4,46 q -5.2,9 -4.55,21 3.9,5 7.8,3 3.25,-10 1.95,-22 z" />
+        <path
+           id="back-arms-forearms"
+           d="m 15.458907,76.657006 c -2.16262,4.583558 -3.404322,9.698415 -3.725104,15.344571 -0.09397,1.653963 1.169816,3.480584 2.716234,4.07536 1.325486,0.509803 3.142478,-0.198277 3.953879,-1.642522 3.157475,-5.620119 4.819578,-11.431954 4.986308,-17.435502 C 23.436208,75.343148 22.006854,74 20.35,74 h -0.5 c -1.656854,0 -3.684301,1.158997 -4.391093,2.657006 z"
+           inkscape:path-effect="#path-effect22"
+           inkscape:original-d="m 16.85,74 q -5.2,9 -5.2,21 l 5.2,2 Q 24,86 23.35,74 Z" />
+        <path
+           id="back-back-vertical"
+           d="m 32.007049,42.792238 c -1.672551,5.0752 -1.799049,10.51633 -0.379494,16.323389 0.393351,1.609108 1.37217,4.110877 2.128997,5.584602 2.424943,4.721949 5.424398,9.090353 8.998362,13.105212 1.101556,1.237446 2.093557,0.852288 2.153349,-0.803487 l 0.433474,-12.003908 c 0.05979,-1.655775 -0.138804,-4.318308 -0.426754,-5.949943 -0.387053,-2.193184 -0.719695,-4.21895 -0.997927,-6.077298 -0.245324,-1.638556 -1.055284,-4.158132 -2.010318,-5.511087 -1.751015,-2.480589 -3.810972,-4.485882 -6.179872,-6.015879 -1.390648,-0.898175 -3.201485,-0.224431 -3.719817,1.348399 z"
+           inkscape:path-effect="#path-effect25"
+           inkscape:original-d="M 33.1,40 Q 28.55,50 32.45,62 37,72 44.8,80 L 45.45,62 Q 44.15,55 43.5,50 39.6,43 33.1,40 Z" />
+        <path
+           id="back-core-extension"
+           d="m 47.683752,61.174998 a 5.5157693,5.5157693 102.97858 0 0 -0.881201,3.823419 l -0.455102,14.003166 a 67.532046,67.532046 94.405056 0 1 -0.460388,5.976382 l -1.224122,10.04407 A 2.6565731,2.6565731 48.474327 0 0 47.3,98 h 2.24994 A 0.20005972,0.20005972 135 0 0 49.75,97.79994 V 62 a 1.1978255,1.1978255 21.7656 0 0 -2.066248,-0.825002 z"
+           inkscape:path-effect="#path-effect24"
+           inkscape:original-d="M 49.75,59 46.9,62 46.25,82 44.3,98 h 5.45 z"
+           sodipodi:nodetypes="cccccc" />
+        <path
+           id="back-core-obliques"
+           d="m 33.313514,78.13391 c 0.513745,4.37247 1.481953,7.279573 2.740381,11.020706 0.527988,1.569634 2.054845,3.603497 3.422546,4.538677 l 0.897118,0.613414 a 1.7961793,1.7961793 155.27286 0 0 2.799551,-1.289256 l 0.65378,-6.034902 c 0.178449,-1.647216 -0.646965,-3.915661 -1.727845,-5.170736 -2.046957,-2.376845 -3.864181,-5.107125 -5.451672,-8.190839 -0.75825,-1.472908 -1.936111,-1.526424 -2.728227,-0.07119 -0.47982,0.881503 -0.79895,2.938797 -0.605632,4.584122 z"
+           inkscape:path-effect="#path-effect18"
+           inkscape:original-d="M 33.050373,75.145857 C 33.506123,82.528616 34.989332,85.813331 37,92 l 5.85,4 1.3,-12 C 40.625528,80.549468 37.693328,76.18775 35.353399,70.914846 Z"
+           sodipodi:nodetypes="cccccc" />
+        <path
+           id="back-legs-glutes"
+           d="m 47.5,100 -7.85,0 c -1.104569,0 -2.696465,0.56765 -3.463941,1.36135 -3.274012,3.38587 -4.795023,7.60156 -4.563033,12.64708 0.05072,1.10308 0.732825,2.69742 1.512536,3.47913 3.739003,3.74859 8.362831,5.06359 14.412191,3.94501 C 48.633691,121.23177 49.5,120.10457 49.5,119 v -17 a 2,2 45 0 0 -2,-2 z"
+           inkscape:path-effect="#path-effect16"
+           inkscape:original-d="M 49.5,100 H 37.65 c -4.766667,4 -6.716667,9.33333 -5.85,16 4.333333,5.33333 9.9,7 17.7,5 z"
+           sodipodi:nodetypes="ccccc" />
+        <path
+           id="back-legs-hamstrings"
+           d="m 32.580197,124.95435 c -1.058001,6.94685 -1.03996,14.30757 0.05412,22.08214 0.230878,1.64062 1.574421,3.72162 2.942122,4.6568 l 0.897118,0.61342 c 1.367701,0.93518 2.894032,0.41659 3.379458,-1.16754 2.337379,-7.62776 4.252928,-15.68816 5.746648,-24.18121 0.286993,-1.6318 -0.83153,-2.73018 -2.486896,-2.70959 -2.408194,0.0299 -4.816388,-0.35189 -7.224582,-1.14551 -1.572755,-0.51831 -3.058551,0.21367 -3.30799,1.85149 z"
+           inkscape:path-effect="#path-effect17"
+           inkscape:original-d="m 33.1,122 q -2.6,13 0,28 l 5.85,4 q 4.55,-14 7.15,-30 -6.5,1 -13,-2 z" />
+        <path
+           id="back-legs-adductors"
+           d="m 48.250188,123.02377 -0.262131,0.004 c -0.828323,0.0131 -1.397548,0.68759 -1.289377,1.50892 0.508693,3.86241 0.689677,7.89195 -0.697553,11.88913 -0.271522,0.78237 0.02764,1.7367 0.740681,2.15844 0.442781,0.26188 1.079839,-0.13782 1.374288,-0.91204 1.724483,-4.53431 1.703519,-8.34922 1.649551,-13.17256 -0.0093,-0.82832 -0.687136,-1.48918 -1.515459,-1.47605 z"
+           sodipodi:nodetypes="ccccc"
+           inkscape:path-effect="#path-effect26"
+           inkscape:original-d="m 49.75,123 -3.261755,0.0517 c 0.713071,4.75238 1.16593,9.80384 -1.037518,14.7691 l 2.092789,1.23779 C 50.056469,133.41629 49.80174,129.06255 49.75,123 Z" />
+        <path
+           id="back-calves"
+           d="M33.1,163 Q29.2,172 31.8,183 Q35.7,191 39.6,189 Q43.5,176 40.9,163 Z" />
+      </g>
+    </g>
+    <use
+       xlink:href="#back-half"
+       href="#back-half"
+       transform="matrix(-1,0,0,1,100,0)"
+       opacity="0.6"
+       id="use2" />
+  </g>
+</svg>
