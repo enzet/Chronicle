@@ -166,6 +166,9 @@ class Summary:
     alcohol: float = 0.0
     """Pure alcohol (ethanol) consumed in grams."""
 
+    smoking: int = 0
+    """Number of cigarettes and cigars smoked."""
+
     liquid: float = 0.0
     """Liquid consumed in milliliters."""
 
@@ -379,6 +382,10 @@ class Summary:
     def register_alcohol(self, grams: float) -> None:
         """Register pure alcohol (ethanol) consumed in grams."""
         self.alcohol += grams
+
+    def register_smoking(self, count: int) -> None:
+        """Register cigarettes or cigars smoked."""
+        self.smoking += count
 
     def register_show(self, show: Object) -> None:
         """Register a show was watched."""

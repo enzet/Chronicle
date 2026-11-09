@@ -460,6 +460,7 @@ _EXTRACTORS: dict[str, Callable[[Summary], float]] = {
     "vitamin_d": lambda s: s.vitamin_d,
     "vitamin_b12": lambda s: s.vitamin_b12,
     "alcohol": lambda s: s.alcohol,
+    "smoking": lambda s: float(s.smoking),
     "liquid": lambda s: s.liquid,
     "muscle_chest/upper": lambda s: float(
         s.muscle_groups.get("chest/upper", 0)
@@ -781,7 +782,12 @@ def daily_r(metric: MetricData, days: int) -> list[float | None]:
                 if series and index < len(series)
                 else metric.thresholds
             )
-            result.append(compute_r(smoothed[index], thresholds))
+            # Zero usually means nothing was logged, unless zero is the goal,
+            # e.g. for smoking.
+            if smoothed[index] == 0.0 and thresholds.goal != 0:
+                result.append(0.0)
+            else:
+                result.append(compute_r(smoothed[index], thresholds))
     return result
 
 
