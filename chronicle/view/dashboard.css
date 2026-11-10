@@ -292,7 +292,7 @@ svg.weight .dot { fill: var(--muted); opacity: .55; }
 .muscles {
   display: flex; justify-content: center; gap: 24px; padding: 4px 0 12px;
 }
-.muscles svg.body { display: block; height: 200px; width: auto; }
+.muscles svg.body { display: block; height: 179px; width: auto; }
 .body path { stroke: var(--card); stroke-width: .6; stroke-linejoin: round; }
 .body .part { fill: var(--empty); }
 .body .muscle { fill: var(--muscle); }

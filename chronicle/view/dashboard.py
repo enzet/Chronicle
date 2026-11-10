@@ -1223,7 +1223,7 @@ def _muscle_map_html(
 
     def figure(shapes: list[BodyShape], name: str) -> str:
         parts: list[str] = [
-            f'<svg class="body" viewBox="5 0 90 206" aria-label="{name}">'
+            f'<svg class="body" viewBox="5 22 90 184" aria-label="{name}">'
         ]
         for shape in shapes:
             attributes: str

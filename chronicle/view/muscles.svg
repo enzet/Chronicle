@@ -600,15 +600,16 @@ Only `d` and `transform` of paths are used, transforms of groups are ignored.
      inkscape:pageopacity="0.0"
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1"
-     inkscape:zoom="2.1003218"
-     inkscape:cx="219.49017"
-     inkscape:cy="178.30601"
+     inkscape:zoom="1.1278579"
+     inkscape:cx="222.54576"
+     inkscape:cy="260.22781"
      inkscape:window-width="1400"
      inkscape:window-height="798"
      inkscape:window-x="0"
      inkscape:window-y="30"
      inkscape:window-maximized="0"
-     inkscape:current-layer="front-muscles" />
+     inkscape:current-layer="svg2"
+     showguides="false" />
   <style
      id="style1">
     .parts path { fill: #dddddd; }
