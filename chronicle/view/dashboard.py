@@ -2071,7 +2071,7 @@ _HTML_TAG_PATTERN: re.Pattern = re.compile(r"<[^>]+>")
 
 @dataclass
 class Task:
-    """Unfinished task (event marked with `[ ]`)."""
+    """Task for the day: unfinished (`[ ]`) or done (`[x]`)."""
 
     html: str
     """Task as HTML, without tags."""
@@ -2091,15 +2091,19 @@ class Task:
     is_scheduled: bool = False
     """Whether the event is planned with `>>>`."""
 
+    is_done: bool = False
+    """Whether the task is marked as done with `[x]`."""
+
     def to_text(self) -> str:
         """Return the task as plain text."""
         return unescape(_HTML_TAG_PATTERN.sub("", self.html))
 
 
 def today_tasks(timeline: Timeline, today: date) -> list[Task]:
-    """Return unfinished tasks for the day.
+    """Return tasks for the day.
 
-    Events planned with `>>>` go first, then tasks by their markers.
+    Events planned with `>>>` go first, then unfinished tasks by their
+    markers, then tasks done with `[x]`.
 
     Tasks are taken for the calendar date: the day in the log starts when it
     is written, not at `DAY_THRESHOLD`.
@@ -2107,11 +2111,21 @@ def today_tasks(timeline: Timeline, today: date) -> list[Task]:
     tasks: list[Task] = []
     scheduled: set[int] = {id(event) for event in timeline.tasks}
     for event in [*timeline.get_events(), *timeline.tasks]:
-        if not event.is_planned or event.time.get_lower().date() != today:
+        if event.time.get_lower().date() != today:
+            continue
+        # Marker and comment are not parsed into the event.
+        command: str = event.source[0] if event.source else ""
+        is_done: bool = (
+            event.is_task
+            and not event.is_planned
+            and command.lstrip().startswith("[x]")
+        )
+        if not event.is_planned and not is_done:
             continue
         task = Task(
             event.to_html(timeline.objects, exclude={"tags"}),
             is_scheduled=id(event) in scheduled,
+            is_done=is_done,
         )
         task.repeat = ", ".join(
             tag.replace("_", " ") for tag in sorted(event.tags)
@@ -2124,8 +2138,6 @@ def today_tasks(timeline: Timeline, today: date) -> list[Task]:
             task.time = f"{start:%H:%M}"
             if end is not None and end > start:
                 task.time += f"–{end:%H:%M}"
-        # Marker and comment are not parsed into the event.
-        command: str = event.source[0] if event.source else ""
         line, _, comment = command.partition("--")
         task.comment = comment.strip()
         for token in line.split()[:4]:
@@ -2135,6 +2147,7 @@ def today_tasks(timeline: Timeline, today: date) -> list[Task]:
     return sorted(
         tasks,
         key=lambda task: (
+            task.is_done,
             not task.is_scheduled,
             task.marker.order if task.marker else len(TaskMarker),
         ),
@@ -2142,12 +2155,14 @@ def today_tasks(timeline: Timeline, today: date) -> list[Task]:
 
 
 def _tasks_html(tasks: list[Task]) -> str:
-    """Return a card with today's unfinished tasks."""
+    """Return a card with today's tasks, done ones struck through."""
     if not tasks:
         return ""
     rows: list[str] = []
     for task in tasks:
         classes: str = f" {task.marker.name.lower()}" if task.marker else ""
+        if task.is_done:
+            classes += " done"
         title: str = (
             f' title="{escape(task.marker.description.capitalize())}"'
             if task.marker
@@ -2168,11 +2183,16 @@ def _tasks_html(tasks: list[Task]) -> str:
             f"<i{title}></i>{time}{task.html}{comment}</span>"
             f'<span class="today muted">{escape(task.repeat)}</span></div>'
         )
+    done: int = sum(task.is_done for task in tasks)
+    left: int = len(tasks) - done
+    count: str = f"{left} task{'s' if left != 1 else ''}"
+    if done:
+        count += f" · {done} done"
     return (
         '<section class="card section tasks"'
         ' style="--cols:minmax(0, 1fr) auto">'
         "<h2>Today"
-        f'<span class="score num muted">{len(tasks)} tasks</span></h2>'
+        f'<span class="score num muted">{count}</span></h2>'
         f"{''.join(rows)}</section>"
     )
 
@@ -2553,7 +2573,7 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
         ]
 
     if tasks := today_tasks(timeline, now.date()):
-        lines += ["## Unfinished tasks for today", ""]
+        lines += ["## Tasks for today", ""]
         for task in tasks:
             details: list[str] = [
                 detail
@@ -2565,7 +2585,7 @@ def generate_dashboard_markdown(timeline: Timeline, settings: Settings) -> str:
                 if detail
             ]
             lines.append(
-                f"- {task.to_text()}"
+                f"- [{'x' if task.is_done else ' '}] {task.to_text()}"
                 + (f" ({task.marker.description})" if task.marker else "")
                 + (f" — {'; '.join(details)}" if details else "")
             )

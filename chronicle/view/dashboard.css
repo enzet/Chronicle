@@ -273,6 +273,16 @@ svg.weight .dot { fill: var(--muted); opacity: .55; }
 .tasks .task.urgent .label i { box-shadow: inset 0 0 0 1.5px #007aff; }
 .tasks .task.promised .label i { box-shadow: inset 0 0 0 1.5px #ff9500; }
 .tasks .task .today { font-size: 11px; }
+.tasks .task.done .label {
+  color: var(--muted); text-decoration: line-through;
+}
+.tasks .task.done .label a { color: inherit; }
+.tasks .task.done .label i,
+.tasks .task.done.important .label i,
+.tasks .task.done.urgent .label i,
+.tasks .task.done.promised .label i {
+  background: var(--muted); box-shadow: none;
+}
 
 .metric-block .heat { cursor: pointer; }
 .row.chart[hidden] { display: none; }
