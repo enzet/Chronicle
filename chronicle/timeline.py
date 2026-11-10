@@ -261,13 +261,21 @@ class Timeline:
         get_first: Callable,
         get_next: Callable,
         filter_: Callable | None = None,
+        *,
+        include_planned: bool = False,
     ) -> list[tuple[datetime, list[Event], Summary]]:
         """Get events in chunks of time.
 
         :param get_first: function to get starting point
         :param get_next: function to get next point
+        :param include_planned: count planned events (`[ ]` and `>>>`) as if
+            they were done
         """
         filtered_events = self.get_events(filter_)
+        if include_planned:
+            filtered_events = filtered_events + [
+                task for task in self.tasks if filter_ is None or filter_(task)
+            ]
 
         if not filtered_events:
             return []
@@ -293,7 +301,7 @@ class Timeline:
             result_dict[point_start] = ([], summary)
 
         for event in filtered_events:
-            if event.is_planned:
+            if event.is_planned and not include_planned:
                 continue
             event_start: datetime = event.time.get_lower()
             left_index: int = int(
@@ -347,7 +355,7 @@ class Timeline:
         ]
 
     def get_events_by_day(
-        self, filter_: Callable | None = None
+        self, filter_: Callable | None = None, *, include_planned: bool = False
     ) -> list[tuple[datetime, list[Event], Summary]]:
         """Get events by day."""
 
@@ -359,7 +367,9 @@ class Timeline:
         def get_next(point: datetime) -> datetime:
             return point + timedelta(days=1)
 
-        return self.get_events_by(get_first, get_next, filter_)
+        return self.get_events_by(
+            get_first, get_next, filter_, include_planned=include_planned
+        )
 
     def get_events_by_week(
         self, filter_: Callable[[Event], bool] | None = None

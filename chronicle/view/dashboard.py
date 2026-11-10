@@ -110,6 +110,8 @@ class MetricData:
     thresholds_series: list[Thresholds] | None = None
     discrete_thresholds: DiscreteThresholds | None = None
     display_settings: dict[str, str] = field(default_factory=dict)
+    planned_today: float | None = None
+    """Today's value if all planned events were done, if it differs."""
 
     def get_r(self) -> float | None:
         all_values = [*self.values, self.today]
@@ -224,6 +226,18 @@ class DashboardData:
             if day >= today_start:
                 today_index = i
                 break
+
+        planned_values: dict[str, float] = {}
+        if today_index is not None:
+            planned_summary: Summary | None = _planned_summary(
+                timeline, days[today_index][0]
+            )
+            if planned_summary:
+                for metric_id in ids_to_extract:
+                    extractor = _get_extractor(metric_id)
+                    planned_values[metric_id] = (
+                        extractor(planned_summary) if extractor else 0.0
+                    )
 
         self.metrics = {}
 
@@ -357,6 +371,13 @@ class DashboardData:
                         thresholds_series=series,
                         discrete_thresholds=discrete_thresholds,
                         display_settings=metric_config.get("display", {}),
+                        planned_today=(
+                            round(planned, 2)
+                            if (planned := planned_values.get(metric_id))
+                            is not None
+                            and round(planned, 2) != round(today_value, 2)
+                            else None
+                        ),
                     )
                 )
             self.metrics[section_label] = section
@@ -377,6 +398,27 @@ class DashboardData:
         for section in self.metrics.values():
             x += section.metrics
         return x
+
+
+def _planned_summary(timeline: Timeline, day: datetime) -> Summary | None:
+    """Return the day summary as if all its planned events were done.
+
+    Return `None` if there are no planned events for the day.
+    """
+    next_day: datetime = day + timedelta(days=1)
+    if not any(
+        event.is_planned and day <= event.time.get_lower() < next_day
+        for event in [*timeline.events, *timeline.tasks]
+    ):
+        return None
+    # Start earlier to count events that began on previous days.
+    filter_ = Timeline.get_filter(day - timedelta(days=2), next_day)
+    for point, _, summary in timeline.get_events_by_day(
+        filter_, include_planned=True
+    ):
+        if point == day:
+            return summary
+    return None
 
 
 def _post_extractor(service_id: str) -> Callable[[Summary], float]:
@@ -1024,10 +1066,18 @@ def bullet_html(metric: MetricData) -> str:
     The bar shows the moving average the score is computed from. It is split
     into pieces at hard and soft limits: a light gray track for every zone
     between limits, filled with the color of the score the average gives. A
-    vertical line marks today's value.
+    vertical line marks today's value. If planned events for today change
+    the value, the value and the average as if they were done are drawn
+    semi-transparent.
     """
     all_values: list[float] = [*metric.values, metric.today]
     average: float = make_ema(all_values, metric.alpha)[-1]
+    planned: float | None = metric.planned_today
+    planned_average: float | None = (
+        make_ema([*metric.values, planned], metric.alpha)[-1]
+        if planned is not None
+        else None
+    )
     thresholds: Thresholds = _today_thresholds(metric)
     limits: list[float] = [
         value
@@ -1041,7 +1091,19 @@ def bullet_html(metric: MetricData) -> str:
     ]
     goal: float | None = thresholds.goal
 
-    top: float = max([*limits, goal or 0.0, metric.today, average]) * 1.1
+    top: float = (
+        max(
+            [
+                *limits,
+                goal or 0.0,
+                metric.today,
+                average,
+                planned or 0.0,
+                planned_average or 0.0,
+            ]
+        )
+        * 1.1
+    )
     if top <= 0:
         return ""
 
@@ -1055,24 +1117,41 @@ def bullet_html(metric: MetricData) -> str:
         """Return the part of the zone from start to end below the value."""
         return max(0.0, min(1.0, (value - start) / (end - start)))
 
-    fill: str = (
-        r_color(compute_r(average, thresholds)) if limits else "var(--text)"
-    )
+    def color(value: float) -> str:
+        return (
+            r_color(compute_r(value, thresholds)) if limits else "var(--text)"
+        )
+
+    def mark(value: float, start: float, end: float, class_: str) -> str:
+        # The mark is drawn in the zone it falls into, so its position
+        # accounts for gaps between zones.
+        if not start <= value < end:
+            return ""
+        return (
+            f'<span class="{class_}" style="left:'
+            f'{fraction(value, start, end) * 100:.2f}%"></span>'
+        )
+
+    def bar(value: float, start: float, end: float, class_: str) -> str:
+        return (
+            f'<span class="{class_}" style="width:'
+            f"{fraction(value, start, end) * 100:.2f}%;"
+            f'background:{color(value)}"></span>'
+        )
+
     zones: list[str] = []
     for start, end in itertools.pairwise(edges):
-        # Today's mark is drawn in the zone it falls into, so its position
-        # accounts for gaps between zones.
-        mark: str = ""
-        if start <= metric.today < end:
-            mark = (
-                '<span class="mark" style="left:'
-                f'{fraction(metric.today, start, end) * 100:.2f}%"></span>'
-            )
+        parts: list[str] = []
+        # Planned values are drawn first, under the current ones.
+        if planned_average is not None:
+            parts.append(bar(planned_average, start, end, "fill planned"))
+        parts.append(bar(average, start, end, "fill"))
+        if planned is not None:
+            parts.append(mark(planned, start, end, "mark planned"))
+        parts.append(mark(metric.today, start, end, "mark"))
         zones.append(
             f'<span style="flex-grow:{x(end) - x(start):.3f}">'
-            f'<span class="fill" style="width:'
-            f"{fraction(average, start, end) * 100:.2f}%;"
-            f'background:{fill}"></span>{mark}</span>'
+            f"{''.join(parts)}</span>"
         )
 
     title = (
@@ -1080,6 +1159,12 @@ def bullet_html(metric: MetricData) -> str:
         f" · average {_format_number(average)}"
         + (f" · goal {_format_number(goal)}" if goal is not None else "")
         + (f" {escape(metric.unit)}" if metric.unit else "")
+        + (
+            f"&#10;Planned {_format_number(planned)}"
+            f" · average {_format_number(planned_average)}"
+            if planned is not None and planned_average is not None
+            else ""
+        )
     )
     return (
         f'<span class="bullet" title="{title}">'

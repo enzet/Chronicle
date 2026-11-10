@@ -31,6 +31,23 @@ Only `d` and `transform` of paths are used, transforms of groups are ignored.
      id="defs2">
     <inkscape:path-effect
        effect="fillet_chamfer"
+       id="path-effect1"
+       is_visible="true"
+       lpeversion="1"
+       nodesatellites_param="F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1 @ F,0,0,1,0,3,0,1"
+       radius="6"
+       unit="px"
+       method="auto"
+       mode="F"
+       chamfer_steps="1"
+       flexible="false"
+       use_knot_distance="true"
+       apply_no_radius="true"
+       apply_with_radius="true"
+       only_selected="false"
+       hide_knots="false" />
+    <inkscape:path-effect
+       effect="fillet_chamfer"
        id="path-effect34"
        is_visible="true"
        lpeversion="1"
@@ -600,15 +617,15 @@ Only `d` and `transform` of paths are used, transforms of groups are ignored.
      inkscape:pageopacity="0.0"
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1"
-     inkscape:zoom="1.1278579"
-     inkscape:cx="222.54576"
-     inkscape:cy="260.22781"
+     inkscape:zoom="2.3226401"
+     inkscape:cx="238.09113"
+     inkscape:cy="163.39165"
      inkscape:window-width="1400"
      inkscape:window-height="798"
      inkscape:window-x="0"
      inkscape:window-y="30"
      inkscape:window-maximized="0"
-     inkscape:current-layer="svg2"
+     inkscape:current-layer="back-muscles"
      showguides="false" />
   <style
      id="style1">
@@ -812,7 +829,7 @@ Only `d` and `transform` of paths are used, transforms of groups are ignored.
            sodipodi:nodetypes="cccccc" />
         <path
            id="back-legs-glutes"
-           d="m 47.5,100 -7.85,0 c -1.104569,0 -2.696465,0.56765 -3.463941,1.36135 -3.274012,3.38587 -4.795023,7.60156 -4.563033,12.64708 0.05072,1.10308 0.732825,2.69742 1.512536,3.47913 3.739003,3.74859 8.362831,5.06359 14.412191,3.94501 C 48.633691,121.23177 49.5,120.10457 49.5,119 v -17 a 2,2 45 0 0 -2,-2 z"
+           d="m 47.5,100 h -7.85 c -1.104569,0 -2.696465,0.56765 -3.463941,1.36135 -3.274012,3.38587 -4.795023,7.60156 -4.563033,12.64708 0.05072,1.10308 0.732825,2.69742 1.512536,3.47913 3.739003,3.74859 8.362831,5.06359 14.412191,3.94501 C 48.633691,121.23177 49.5,120.10457 49.5,119 v -17 a 2,2 45 0 0 -2,-2 z"
            inkscape:path-effect="#path-effect16"
            inkscape:original-d="M 49.5,100 H 37.65 c -4.766667,4 -6.716667,9.33333 -5.85,16 4.333333,5.33333 9.9,7 17.7,5 z"
            sodipodi:nodetypes="ccccc" />
@@ -829,7 +846,10 @@ Only `d` and `transform` of paths are used, transforms of groups are ignored.
            inkscape:original-d="m 49.75,123 -3.261755,0.0517 c 0.713071,4.75238 1.16593,9.80384 -1.037518,14.7691 l 2.092789,1.23779 C 50.056469,133.41629 49.80174,129.06255 49.75,123 Z" />
         <path
            id="back-calves"
-           d="M33.1,163 Q29.2,172 31.8,183 Q35.7,191 39.6,189 Q43.5,176 40.9,163 Z" />
+           d="m 32.055635,165.81083 c -1.375704,4.41205 -1.655867,9.16119 -0.840489,14.24741 0.262205,1.6356 1.12697,4.18222 2.046059,5.55932 1.112887,1.66747 2.125974,2.37147 3.403009,2.77888 1.576992,0.50311 3.330326,-0.68149 3.723547,-2.29082 1.641078,-6.7164 1.980905,-13.43279 1.019481,-20.14919 C 41.172493,164.3165 39.556854,163 37.9,163 h -1.8 c -1.656854,0 -3.551401,1.22983 -4.044365,2.81083 z"
+           inkscape:path-effect="#path-effect1"
+           inkscape:original-d="m 33.1,163 c -2.6,6 -3.033333,12.66667 -1.3,20 2.6,5.33333 4.129864,5.37142 7.8,6 2.6,-8.66667 3.033333,-17.33333 1.3,-26 z"
+           sodipodi:nodetypes="ccccc" />
       </g>
     </g>
     <use

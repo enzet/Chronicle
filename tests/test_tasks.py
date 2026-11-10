@@ -34,3 +34,17 @@ def test_today_tasks_include_scheduled_events() -> None:
         ("19:00–22:00", "speak French at Bistro"),
         ("", "clean face"),
     ]
+
+
+def test_events_by_day_include_planned() -> None:
+    """Planned events are counted only when asked to."""
+    parser: CommandParser = CommandParser()
+    parser.parse_commands(COMMANDS)
+    timeline = parser.timeline
+    assert not any(events for _, events, _ in timeline.get_events_by_day())
+    planned = {
+        event.to_string()
+        for _, events, _ in timeline.get_events_by_day(include_planned=True)
+        for event in events
+    }
+    assert len(planned) == 3  # noqa: PLR2004

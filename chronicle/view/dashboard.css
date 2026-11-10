@@ -104,12 +104,17 @@ a { color: var(--link); text-decoration: none; }
   position: relative; flex-basis: 0; min-width: 1px; border-radius: 2px;
   background: var(--empty);
 }
-.bullet .fill { display: block; height: 100%; border-radius: 2px; }
+.bullet .fill {
+  position: relative; display: block; height: 100%; border-radius: 2px;
+}
+/* Values as if all planned events for today were done. */
+.bullet .fill.planned { position: absolute; left: 0; top: 0; opacity: .5; }
 /* Today's value. */
 .bullet .mark {
   position: absolute; top: -4px; bottom: -4px; width: 2px;
   margin-left: -1px; border-radius: 1px; background: var(--text);
 }
+.bullet .mark.planned { opacity: .5; }
 .r, .today { text-align: right; }
 .today { white-space: nowrap; }
 .today small { font-size: 10px; color: var(--muted); }
