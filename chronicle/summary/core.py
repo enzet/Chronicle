@@ -172,6 +172,9 @@ class Summary:
     liquid: float = 0.0
     """Liquid consumed in milliliters."""
 
+    major: float = 0.0
+    """Time spent on events tagged with `!major` in seconds."""
+
     shows: set[Object] = field(default_factory=set)
     """Shows watched."""
 
@@ -382,6 +385,13 @@ class Summary:
     def register_alcohol(self, grams: float) -> None:
         """Register pure alcohol (ethanol) consumed in grams."""
         self.alcohol += grams
+
+    def register_major(self, duration: float) -> None:
+        """Register time spent on an event tagged with `!major`.
+
+        :param duration: duration in seconds
+        """
+        self.major += duration
 
     def register_smoking(self, count: int) -> None:
         """Register cigarettes or cigars smoked."""

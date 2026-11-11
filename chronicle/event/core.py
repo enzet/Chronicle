@@ -155,6 +155,19 @@ class Event:
     ) -> None:
         """Register event effect on summary."""
 
+    def add_to_summary(
+        self, summary: Summary, ratio: float = 1.0, *, is_main: bool = True
+    ) -> None:
+        """Register event effect on summary, including effects of tags.
+
+        Unlike `register_summary`, this method is not meant to be overridden.
+
+        :param ratio: part of the event that falls into the summary period
+        """
+        self.register_summary(summary, ratio, is_main=is_main)
+        if "major" in self.tags and (duration := self.get_duration()):
+            summary.register_major(duration * ratio)
+
     def to_string(self) -> str:
         """
         Get human-readable event text representation in English.

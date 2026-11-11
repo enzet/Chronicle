@@ -230,7 +230,7 @@ class Timeline:
 
         for event in self.get_events(filter_=filter_):
             try:
-                event.register_summary(summary)
+                event.add_to_summary(summary)
             except Exception:
                 logger.exception("Cannot register summary for `%s`.", event)
                 raise
@@ -327,26 +327,26 @@ class Timeline:
 
             if left_index == right_index:
                 events, summary = result_dict[points[left_index][0]]
-                event.register_summary(summary)
+                event.add_to_summary(summary)
                 events.append(event)
             else:
                 events, summary = result_dict[points[left_index][0]]
                 ratio = (points[left_index][1] - event_start) / (event_size)
                 assert 0 <= ratio <= 1
-                event.register_summary(summary, ratio)
+                event.add_to_summary(summary, ratio)
                 events.append(event)
 
                 for index in range(left_index + 1, right_index):
                     events, summary = result_dict[points[index][0]]
                     ratio = (points[index][1] - points[index][0]) / (event_size)
                     assert 0 <= ratio <= 1
-                    event.register_summary(summary, ratio, is_main=False)
+                    event.add_to_summary(summary, ratio, is_main=False)
                     events.append(event)
 
                 events, summary = result_dict[points[right_index][0]]
                 ratio = (event_end - points[right_index][0]) / (event_size)
                 assert 0 <= ratio <= 1
-                event.register_summary(summary, ratio, is_main=False)
+                event.add_to_summary(summary, ratio, is_main=False)
                 events.append(event)
 
         return [

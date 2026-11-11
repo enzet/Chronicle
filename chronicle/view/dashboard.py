@@ -505,6 +505,7 @@ _EXTRACTORS: dict[str, Callable[[Summary], float]] = {
     "vitamin_b12": lambda s: s.vitamin_b12,
     "alcohol": lambda s: s.alcohol,
     "smoking": lambda s: float(s.smoking),
+    "major": lambda s: s.major / 3600,
     "liquid": lambda s: s.liquid,
     "muscle_chest/upper": lambda s: float(
         s.muscle_groups.get("chest/upper", 0)
