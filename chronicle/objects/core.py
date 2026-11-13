@@ -274,8 +274,8 @@ class Place(Object):
     def to_html(self, objects: "Objects | None" = None) -> str:
         """Get the place name with links to map services.
 
-        Produces `<name> (C, Y, G)`, where the name links to OpenStreetMap and
-        the letters link to CoMaps, Yandex Maps, and Google Maps.  All links
+        Produces `<name> (Co, Ya, Go)`, where the name links to OpenStreetMap
+        and the letters link to CoMaps, Yandex Maps, and Google Maps.  All links
         are HTTPS, so they work in a browser and open the app on phones if it
         is installed.
         """
@@ -291,18 +291,18 @@ class Place(Object):
         )
         services: list[tuple[str, str, str]] = [
             (
-                "C",
+                "Co",
                 "CoMaps",
                 f"https://comaps.at/map?v=1&ll={lat},{lon}&n={label}",
             ),
             # Yandex expects longitude first.
             (
-                "Y",
+                "Ya",
                 "Yandex Maps",
                 f"https://yandex.com/maps/?pt={lon},{lat}&z=17",
             ),
             (
-                "G",
+                "Go",
                 "Google Maps",
                 f"https://www.google.com/maps/search/?api=1&query={lat},{lon}",
             ),

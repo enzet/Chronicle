@@ -31,3 +31,19 @@ def test_major_time_is_split_by_day() -> None:
     assert [summary.major for _, _, summary in days] == pytest.approx(
         [HOUR, HOUR], abs=60
     )
+
+
+def test_major_draw_time_span() -> None:
+    """Time span of a draw event tagged with `!major` goes to the summary."""
+    parser: CommandParser = CommandParser()
+    parser.parse_commands(["2026-10-28", "13:00/14:00 draw sketch !major"])
+    assert parser.timeline.get_summary().major == pytest.approx(HOUR)
+
+
+def test_major_draw_duration_overrides_time_span() -> None:
+    """Explicit duration of a draw event takes precedence over time span."""
+    parser: CommandParser = CommandParser()
+    parser.parse_commands(
+        ["2026-10-28", "13:00/14:00 draw sketch 0:30:00 !major"]
+    )
+    assert parser.timeline.get_summary().major == pytest.approx(HOUR / 2)

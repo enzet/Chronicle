@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from chronicle.event.art import (
+    DrawEvent,
     ListenAudiobookEvent,
     ListenMusicEvent,
     ListenPodcastEvent,
@@ -348,6 +349,21 @@ def test_listen_audiobook_duration() -> None:
     assert event.audiobook.book
     assert event.audiobook.book.title == "1984"
     assert event.duration == Timedelta.from_code("1:52:00")
+
+
+def test_draw_duration() -> None:
+    """Test draw event with duration."""
+
+    events: list[Event] = parse(
+        "2024-01-01 draw sketch 1:30:00 !portrait,pencil"
+    ).events
+
+    assert len(events) == 1
+    event: Event = events[0]
+    assert isinstance(event, DrawEvent)
+    assert event.project == "sketch"
+    assert event.duration == Timedelta.from_code("1:30:00")
+    assert event.tags == {"portrait", "pencil"}
 
 
 def test_podcast_by_reference() -> None:

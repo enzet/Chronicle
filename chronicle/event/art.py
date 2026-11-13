@@ -31,6 +31,7 @@ from chronicle.value import (
     Language,
     Season,
     Subject,
+    Tags,
     Volume,
 )
 
@@ -687,8 +688,13 @@ class DrawEvent(Event):
     service: Service | None = None
     """Service used to draw: graphical editor, CAD, etc."""
 
+    duration: Timedelta | None = None
+    """Duration of the drawing session."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["draw"], "draw")
         .add(Argument("project"))
         .add_object_argument("service", Service)
+        .add_class_argument("duration", Timedelta)
+        .add_class_argument("tags", Tags)
     )
