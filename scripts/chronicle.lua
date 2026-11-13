@@ -86,6 +86,11 @@ function M.get_cursor_line()
     return vim.api.nvim_win_get_cursor(0)[1]
 end
 
+-- Move cursor to the beginning of line (1-based).
+function M.set_cursor_line(line_number)
+    vim.api.nvim_win_set_cursor(0, { line_number, 0 })
+end
+
 function M.now()
     return os.date("%H:%M")
 end
@@ -405,6 +410,18 @@ function M.pause()
     M.insert(event_to_line(state.event))
 end
 
+-- Move cursor to the first planned event (`[ ]` or `>>>`).
+function M.goto_first_planned()
+    local lines = M.get_all_lines()
+    for i, line in ipairs(lines) do
+        if line:match("^%s*%[ %]") or line:match("^%s*>>>") then
+            M.set_cursor_line(i)
+            return
+        end
+    end
+    notify("Chronicle: no planned events found")
+end
+
 local options = { noremap = true, silent = true }
 
 -- If we are actually running in Neovim, not in tests.
@@ -417,6 +434,13 @@ if vim then
 
     vim.api.nvim_create_user_command("ChroniclePause", M.pause, {})
     vim.api.nvim_set_keymap("n", "<Space>p", ":ChroniclePause<CR>", options)
+
+    vim.api.nvim_create_user_command(
+        "ChronicleNextPlanned", M.goto_first_planned, {}
+    )
+    vim.api.nvim_set_keymap(
+        "n", "<Space>n", ":ChronicleNextPlanned<CR>", options
+    )
 end
 
 return M

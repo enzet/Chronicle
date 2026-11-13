@@ -283,6 +283,9 @@ commands and key mappings for working with tasks in your journal.
 - `:ChroniclePause` or <kbd>Space</kbd> <kbd>p</kbd>
   - Marks the current task as done and creates a new identical task.
 
+- `:ChronicleNextPlanned` or <kbd>Space</kbd> <kbd>n</kbd>
+  - Moves the cursor to the first planned event (`[ ]` or `>>>`) in the file.
+
 These commands are available after sourcing the script in Neovim:
 
 ```vim

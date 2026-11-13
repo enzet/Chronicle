@@ -50,6 +50,10 @@ chronicle.get_current_line = function()
     return mock_vim.buffer[mock_vim.cursor[1]]
 end
 
+chronicle.set_cursor_line = function(line_number)
+    mock_vim.cursor = {line_number, 0}
+end
+
 chronicle.now = function()
     return "12:34"
 end
@@ -315,5 +319,31 @@ function TestChronicle:test_finish_recurring_task_with_year_interval()
 end
 
 -- Run the tests
+function TestChronicle:test_goto_first_planned_task()
+    mock_vim.buffer = {
+        "2025-01-01",
+        "",
+        "[x]             Done task",
+        "    10:00/11:00 Event",
+        "[ ]             Planned task",
+        ">>>             Planned event",
+    }
+    set_cursor(1)
+    chronicle.goto_first_planned()
+    luaunit.assertEquals(5, mock_vim.cursor[1])
+end
+
+function TestChronicle:test_goto_first_planned_event()
+    mock_vim.buffer = {
+        "2025-01-01",
+        "",
+        ">>>             Planned event",
+        "[ ]             Planned task",
+    }
+    set_cursor(4)
+    chronicle.goto_first_planned()
+    luaunit.assertEquals(3, mock_vim.cursor[1])
+end
+
 luaunit.LuaUnit.verbosity = 2  -- Add verbosity for better output
 os.exit(luaunit.LuaUnit.run()) 
