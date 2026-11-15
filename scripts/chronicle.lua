@@ -18,8 +18,12 @@ end
 -- Block of mockable Vim functions.
 
 -- Notify user with a message.
-local function notify(message)
+function M.notify(message)
     vim.notify(message, vim.log.levels.WARN)
+end
+
+local function notify(message)
+    M.notify(message)
 end
 
 -- Replace line under cursor with new line.
@@ -62,6 +66,12 @@ function M.move_line(from, to)
     vim.api.nvim_buf_set_lines(bufnr, from - 1, from, false, {})
     vim.api.nvim_buf_set_lines(bufnr, to - 1, to - 1, false, { line })
     vim.api.nvim_win_set_cursor(0, { to, vim.api.nvim_win_get_cursor(0)[2] })
+end
+
+-- Delete line at line number (1-based).
+function M.delete_line(line_number)
+    local bufnr = vim.api.nvim_get_current_buf()
+    vim.api.nvim_buf_set_lines(bufnr, line_number - 1, line_number, false, {})
 end
 
 -- Get all lines in the current buffer.
@@ -242,24 +252,30 @@ local function get_next_year(current_date)
     })
 end
 
-function M.repeat_task(event, current_date)
+-- Add task to a later day according to the repeat tag (`day`, `N_days`,
+-- `week`, `month`, `year`).  If `repeat_tag` is not specified, use the event's
+-- repeat tag.  If `task_marker` is not specified, use `[ ]`.
+function M.repeat_task(event, current_date, repeat_tag, task_marker)
 
     local lines = M.get_all_lines()
 
-    local new_task = ("[ ]             %s"):format(event.content)
+    repeat_tag = repeat_tag or event.repeat_tag
+    local new_task = ("%s             %s"):format(
+        task_marker or "[ ]", event.content
+    )
 
     local next_date = nil
-    if event.repeat_tag == "day" then
+    if repeat_tag == "day" then
         next_date = get_next_date(current_date, 1)
-    elseif event.repeat_tag:match("(%d+)_days") then
+    elseif repeat_tag:match("(%d+)_days") then
         next_date = get_next_date(
-            current_date, tonumber(event.repeat_tag:match("(%d+)_days"))
+            current_date, tonumber(repeat_tag:match("(%d+)_days"))
         )
-    elseif event.repeat_tag == "week" then
+    elseif repeat_tag == "week" then
         next_date = get_next_date(current_date, 7)
-    elseif event.repeat_tag == "month" then
+    elseif repeat_tag == "month" then
         next_date = get_next_month(current_date)
-    elseif event.repeat_tag == "year" then
+    elseif repeat_tag == "year" then
         next_date = get_next_year(current_date)
     end
 
@@ -385,6 +401,24 @@ function M.finish()
     end
 end
 
+-- Move task to the next day without marking it as done.
+function M.tomorrow()
+    local state = M.process_line()
+    if not state then
+        return
+    end
+    local marker = state.event.task_marker
+    if marker ~= "[ ]" and marker ~= ">>>" then
+        notify("Chronicle: no planned task under the cursor")
+        return
+    end
+
+    -- New task is always added to a later day, so the current line number is
+    -- not affected.
+    M.repeat_task(state.event, state.current_date, "day", marker)
+    M.delete_line(M.get_cursor_line())
+end
+
 -- Finish event and create a new identical event.
 function M.pause()
     local state = M.process_line()
@@ -434,6 +468,9 @@ if vim then
 
     vim.api.nvim_create_user_command("ChroniclePause", M.pause, {})
     vim.api.nvim_set_keymap("n", "<Space>p", ":ChroniclePause<CR>", options)
+
+    vim.api.nvim_create_user_command("ChronicleTomorrow", M.tomorrow, {})
+    vim.api.nvim_set_keymap("n", "<Space>t", ":ChronicleTomorrow<CR>", options)
 
     vim.api.nvim_create_user_command(
         "ChronicleNextPlanned", M.goto_first_planned, {}

@@ -34,6 +34,10 @@ chronicle.move_line = function(from, to)
     mock_vim.cursor = {to, mock_vim.cursor[2]}
 end
 
+chronicle.delete_line = function(line_number)
+    table.remove(mock_vim.buffer, line_number)
+end
+
 chronicle.notify = function(message)
     print(message)
 end
@@ -343,6 +347,68 @@ function TestChronicle:test_goto_first_planned_event()
     set_cursor(4)
     chronicle.goto_first_planned()
     luaunit.assertEquals(3, mock_vim.cursor[1])
+end
+
+function TestChronicle:test_tomorrow()
+    mock_vim.buffer = {
+        "2025-01-01",
+        "",
+        "[ ]             Task",
+        "[ ]             Other task",
+        "",
+        "2025-01-03",
+    }
+    set_cursor(3)
+    chronicle.tomorrow()
+    compare({
+        "2025-01-01",
+        "",
+        "[ ]             Other task",
+        "",
+        "2025-01-02",
+        "",
+        "[ ]             Task",
+        "",
+        "2025-01-03",
+    }, mock_vim.buffer)
+end
+
+function TestChronicle:test_tomorrow_existing_day()
+    mock_vim.buffer = {
+        "2025-01-01",
+        "",
+        ">>>             Event !every_week",
+        "",
+        "2025-01-02",
+        "",
+        "[ ]             Task",
+    }
+    set_cursor(3)
+    chronicle.tomorrow()
+    compare({
+        "2025-01-01",
+        "",
+        "",
+        "2025-01-02",
+        "",
+        "[ ]             Task",
+        ">>>             Event !every_week",
+    }, mock_vim.buffer)
+end
+
+function TestChronicle:test_tomorrow_ignores_non_task()
+    mock_vim.buffer = {
+        "2025-01-01",
+        "",
+        "    10:00/11:00 Event",
+    }
+    set_cursor(3)
+    chronicle.tomorrow()
+    compare({
+        "2025-01-01",
+        "",
+        "    10:00/11:00 Event",
+    }, mock_vim.buffer)
 end
 
 luaunit.LuaUnit.verbosity = 2  -- Add verbosity for better output

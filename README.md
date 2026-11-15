@@ -283,6 +283,10 @@ commands and key mappings for working with tasks in your journal.
 - `:ChroniclePause` or <kbd>Space</kbd> <kbd>p</kbd>
   - Marks the current task as done and creates a new identical task.
 
+- `:ChronicleTomorrow` or <kbd>Space</kbd> <kbd>t</kbd>
+  - Moves the planned task (`[ ]` or `>>>`) under the cursor to the next day
+    without marking it as done.
+
 - `:ChronicleNextPlanned` or <kbd>Space</kbd> <kbd>n</kbd>
   - Moves the cursor to the first planned event (`[ ]` or `>>>`) in the file.
 
