@@ -123,8 +123,16 @@ class MedicationEvent(Event):
     def register_summary(
         self, summary: Summary, ratio: float = 1.0, is_main: bool = True
     ) -> None:
-        """Register microelements."""
-        if not is_main or self.value is None:
+        """Register the medication and its microelements."""
+        if not is_main:
+            return
+
+        if self.medication:
+            medication_id: str = self.medication.strip().lstrip("@").lower()
+            if medication_id:
+                summary.medicated.add(medication_id)
+
+        if self.value is None:
             return
 
         value: float = self.value * ratio

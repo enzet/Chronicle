@@ -119,7 +119,7 @@ def main() -> None:
     view_scores_parser.add_argument(
         "--output",
         metavar="FILE",
-        default="scores.html",
+        default="output/scores.html",
         help="path to HTML file to write",
     )
 

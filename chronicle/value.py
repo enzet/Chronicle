@@ -3,12 +3,18 @@
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import ClassVar, Literal, Self
 
 from colour import Color
 
 from chronicle.errors import ChronicleValueError
-from chronicle.time import DELTA_PATTERN_TEXT, INTERVAL_PATTERN, Timedelta
+from chronicle.time import (
+    DELTA_PATTERN_TEXT,
+    INTERVAL_PATTERN,
+    Timedelta,
+    parse_delta,
+)
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
@@ -990,6 +996,54 @@ class Integers(Value):
             int(groups(0).split("x")[0]) * [int(groups(0).split("x")[1])]
         ),
     ]
+
+
+@dataclass
+class Durations(Value):
+    """List of durations, e.g. hold times of plank sets.
+
+    Supported forms: `0:45,0:50,1:00` and `3x1:00`. Plain integers (`30,40`,
+    `3x30`) are treated as seconds for backward compatibility.
+    """
+
+    values: list[timedelta]
+    """Durations."""
+
+    patterns: ClassVar[list[re.Pattern]] = [
+        re.compile(rf"\d+x{DELTA_PATTERN_TEXT}"),
+        re.compile(rf"{DELTA_PATTERN_TEXT}(,{DELTA_PATTERN_TEXT})*"),
+        re.compile(r"\d+x\d+"),
+        re.compile(r"\d+(,\d+)*"),
+    ]
+    extractors: ClassVar[list[Callable]] = [
+        lambda groups: (
+            int(groups(0).split("x")[0])
+            * [parse_delta(groups(0).split("x")[1])]
+        ),
+        lambda groups: [parse_delta(x) for x in groups(0).split(",")],
+        lambda groups: (
+            int(groups(0).split("x")[0])
+            * [timedelta(seconds=int(groups(0).split("x")[1]))]
+        ),
+        lambda groups: [
+            timedelta(seconds=int(x)) for x in groups(0).split(",")
+        ],
+    ]
+
+    @staticmethod
+    def format(values: list[timedelta]) -> str:
+        """Get command representation, e.g. `3x1:00` or `0:45,0:50`."""
+
+        def format_one(delta: timedelta) -> str:
+            minutes, seconds = divmod(int(delta.total_seconds()), 60)
+            hours, minutes = divmod(minutes, 60)
+            if hours:
+                return f"{hours}:{minutes:02}:{seconds:02}"
+            return f"{minutes}:{seconds:02}"
+
+        if len(values) > 1 and len(set(values)) == 1:
+            return f"{len(values)}x{format_one(values[0])}"
+        return ",".join(format_one(x) for x in values)
 
 
 @dataclass

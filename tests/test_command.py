@@ -23,6 +23,7 @@ from chronicle.event.sport import (
     BarbellCurlEvent,
     ChinUpsEvent,
     PecDeckEvent,
+    PlankEvent,
     ProneLegCurlEvent,
     RunEvent,
     WalkEvent,
@@ -645,3 +646,34 @@ def test_backup_event() -> None:
     assert isinstance(objects["iphone"], Phone)
     assert objects["iphone"].name == "iPhone 14"
     assert event.device == objects["iphone"]
+
+
+@pytest.mark.parametrize(
+    ("command", "seconds"),
+    [
+        ("plank 0:45,0:50,1:00", [45, 50, 60]),
+        ("plank 3x1:00", [60, 60, 60]),
+        ("plank 1:05:00", [3900]),
+        ("plank 3x30", [30, 30, 30]),
+        ("plank 30,40", [30, 40]),
+    ],
+)
+def test_time_exercise_sets(command: str, seconds: list[int]) -> None:
+    """Test time exercise event with durations as sets."""
+
+    timeline: Timeline = parse(f"2000-01-01\n{command}")
+    events: list[Event] = timeline.events
+
+    assert len(events) == 1
+    event: Event = events[0]
+    assert isinstance(event, PlankEvent)
+    assert event.sets == [timedelta(seconds=x) for x in seconds]
+
+
+def test_time_exercise_to_command() -> None:
+    """Test command representation of time exercise event."""
+
+    for command in "plank 3x1:00", "plank 0:45,0:50,1:00":
+        timeline: Timeline = parse(f"2000-01-01\n{command}")
+        event: Event = timeline.events[0]
+        assert event.arguments.to_command(event) == command

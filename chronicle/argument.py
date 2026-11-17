@@ -261,12 +261,25 @@ class Arguments:
             self.add(argument)
         return self
 
-    def add_class_argument(self, name: str, class_: type) -> Self:
+    def add_class_argument(
+        self,
+        name: str,
+        class_: type,
+        *,
+        printer: Callable[[Any], str] | None = None,
+    ) -> Self:
         """Add argument using value class.
 
         Value class should specify patterns and extractors. E.g. language.
+
+        :param printer: function to convert the argument value to its command
+            representation, used for text, command, and HTML output
         """
         argument: Argument = Argument(name)
+        if printer is not None:
+            argument.pretty_printer = printer
+            argument.command_printer = printer
+            argument.html_printer = lambda _, value: html.escape(printer(value))
 
         assert (
             hasattr(class_, "patterns") and hasattr(class_, "extractors")

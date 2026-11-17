@@ -197,6 +197,9 @@ class Summary:
     shaved: set[str] = field(default_factory=set)
     """Object ids that were shaved this day."""
 
+    medicated: set[str] = field(default_factory=set)
+    """Lowercased medication ids that were taken or applied this day."""
+
     commits: defaultdict[str, int] = field(
         default_factory=lambda: defaultdict(int)
     )

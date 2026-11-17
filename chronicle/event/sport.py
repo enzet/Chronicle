@@ -2,6 +2,7 @@
 
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any, ClassVar, override
 
 from chronicle.argument import Argument, Arguments
@@ -10,6 +11,7 @@ from chronicle.summary.core import Summary
 from chronicle.time import Timedelta
 from chronicle.value import (
     Distance,
+    Durations,
     Integers,
     Kilocalories,
     Pace,
@@ -327,6 +329,74 @@ class ExerciseEvent(SportEvent):
 
 
 @dataclass
+class TimeExerciseEvent(SportEvent):
+    """Event representing a sport activity measured by hold time.
+
+    E.g. plank: `plank 0:45,0:50,1:00` or `plank 3x1:00`.
+    """
+
+    sets: list[timedelta] | None = None
+    """Duration of each set."""
+
+    min_sets_to_count: ClassVar[int] = 3
+    """Minimum number of sets for the event to count as an exercise."""
+
+    kcal_per_second: ClassVar[float | None] = None
+    """Estimated kilocalories burned per second of the exercise."""
+
+    arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
+        ["time_exercise"], "time_exercise"
+    ).add_class_argument("sets", Durations, printer=Durations.format)
+
+    def __init_subclass__(
+        cls,
+        command: str | None = None,
+        muscle_groups: dict[str, float] | None = None,
+        equipment: set[str] | frozenset[str] | None = None,
+        kcal_per_second: float | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().__init_subclass__(**kwargs)
+        if command is not None:
+            cls.arguments = TimeExerciseEvent.arguments.replace(
+                [command], command
+            )
+        if muscle_groups is not None:
+            cls.muscle_groups = dict(muscle_groups)
+        if equipment is not None:
+            cls.equipment = frozenset(equipment)
+        if kcal_per_second is not None:
+            cls.kcal_per_second = kcal_per_second
+
+    def get_total_seconds(self) -> float:
+        """Get total duration of all sets in seconds."""
+        if self.sets is None:
+            return 0.0
+        return sum(x.total_seconds() for x in self.sets)
+
+    @override
+    def register_summary(
+        self, summary: Summary, ratio: float = 1.0, *, is_main: bool = True
+    ) -> None:
+        super().register_summary(summary, ratio, is_main=is_main)
+        if self.sets is None:
+            return
+
+        total_seconds: float = self.get_total_seconds()
+        summary.exercises[self.arguments.command] += total_seconds * ratio
+
+        if is_main and len(self.sets) >= self.min_sets_to_count:
+            summary.register_sport_session()
+            for group, group_ratio in self.muscle_groups.items():
+                summary.muscle_groups[group] += group_ratio
+
+        if self.energy is None and self.kcal_per_second is not None:
+            summary.register_energy_expenditure(
+                total_seconds * self.kcal_per_second * ratio
+            )
+
+
+@dataclass
 class HeavyLabourEvent(SportEvent):
     """Event representing heavy manual labour (counts as exercise)."""
 
@@ -369,7 +439,7 @@ class StumpRemovalEvent(HeavyLabourEvent):
 
 @dataclass
 class PlankEvent(
-    ExerciseEvent,
+    TimeExerciseEvent,
     command="plank",
     muscle_groups={
         "core/abs": 0.4,
@@ -377,17 +447,14 @@ class PlankEvent(
         "shoulders/front": 0.2,
         "arms/forearms": 0.1,
     },
-    kcal_per_rep=0.07,  # Per second of hold.
+    kcal_per_second=0.07,
 ):
-    """Event representing planking.
-
-    Sets are hold durations in seconds.
-    """
+    """Event representing planking."""
 
 
 @dataclass
 class SidePlankEvent(
-    ExerciseEvent,
+    TimeExerciseEvent,
     command="side_plank",
     muscle_groups={
         "core/obliques": 0.45,
@@ -396,12 +463,9 @@ class SidePlankEvent(
         "shoulders/side": 0.1,
         "core/abs": 0.05,
     },
-    kcal_per_rep=0.05,  # Per second of hold.
+    kcal_per_second=0.05,
 ):
-    """Event representing side plank.
-
-    Sets are hold durations in seconds.
-    """
+    """Event representing side plank."""
 
 
 @dataclass

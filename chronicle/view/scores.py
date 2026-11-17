@@ -32,14 +32,13 @@ GROUP_GAP: int = 8
 """Vertical space between groups in pixels."""
 
 _STYLE: str = """
-:root { --bg: #f5f5f7; --empty: rgba(0, 0, 0, .05); }
+:root { --bg: #f5f5f7; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #000000; --empty: rgba(255, 255, 255, .07); }
+  :root { --bg: #000000; }
 }
 body { margin: 0; padding: 16px; background: var(--bg); }
 .scroll { overflow-x: auto; }
 svg { display: block; shape-rendering: crispEdges; }
-.empty { fill: var(--empty); }
 """
 
 
@@ -75,15 +74,14 @@ def generate_scores_html(
             (metric.label, daily_r(metric, days)) for metric in section.metrics
         ]
         for column, day in enumerate(dates):
-            # Missing scores go on top, then from the worst to the best.
+            # Days without a meaningful score go on top, then from the worst
+            # to the best.
             cells = sorted(
                 ((rs[column], label) for label, rs in scores),
                 key=lambda cell: -1.0 if cell[0] is None else cell[0],
             )
             for row, (r, label) in enumerate(cells):
-                fill: str = (
-                    'class="empty"' if r is None else f'fill="{r_color(r)}"'
-                )
+                fill: str = f'fill="{r_color(r)}"'
                 parts.append(
                     f'<rect x="{column * step}" y="{y + row * step}"'
                     f' width="{CELL}" height="{CELL}" {fill}>'
@@ -108,6 +106,7 @@ def write_scores_html(
     timeline: Timeline, settings: Settings, output_path: Path
 ) -> None:
     """Write the scores page to `output_path`."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
         generate_scores_html(timeline, settings), encoding="utf-8"
     )
