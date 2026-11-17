@@ -113,6 +113,16 @@ def main() -> None:
         help="path to SVG file to save travel overlay",
     )
 
+    view_scores_parser = view_sub_parsers.add_parser(
+        "scores", help="write HTML table of daily metric scores for the year"
+    )
+    view_scores_parser.add_argument(
+        "--output",
+        metavar="FILE",
+        default="scores.html",
+        help="path to HTML file to write",
+    )
+
     view_language_parser = view_sub_parsers.add_parser("language")
     view_language_parser.add_argument(
         "--form",
@@ -296,6 +306,19 @@ def main() -> None:
                 from chronicle.view.language import LanguageLearningViewer
 
                 LanguageLearningViewer(timeline).process_command(arguments)
+
+            elif arguments.sub_command == "scores":
+                from chronicle.settings import Settings
+                from chronicle.view.scores import write_scores_html
+
+                settings_path = (
+                    Path(arguments.settings)
+                    if arguments.settings
+                    else Path.home() / "program" / "personal" / "settings.json"
+                )
+                write_scores_html(
+                    timeline, Settings(settings_path), Path(arguments.output)
+                )
 
             elif arguments.sub_command == "travel":
                 from chronicle.view.travel import TravelViewer
