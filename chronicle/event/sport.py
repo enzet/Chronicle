@@ -137,6 +137,18 @@ class WalkEvent(MoveEvent):
 
 
 @dataclass
+class SwimEvent(MoveEvent):
+    """Event representing swimming.
+
+    E.g. `swim 30:00` or `swim 1000m 25:00`.
+    """
+
+    arguments: ClassVar[Arguments] = MoveEvent.arguments.replace(
+        ["swim"], "swim"
+    )
+
+
+@dataclass
 class WarmUpEvent(SportEvent):
     """Event representing warming up."""
 
@@ -481,6 +493,25 @@ class HighPlankEvent(
     kcal_per_second=0.07,
 ):
     """Event representing high plank."""
+
+
+@dataclass
+class BoxingEvent(
+    TimeExerciseEvent,
+    command="boxing",
+    muscle_groups={
+        "shoulders/front": 0.25,
+        "core/obliques": 0.2,
+        "arms/triceps": 0.15,
+        "chest/mid": 0.1,
+        "back/horizontal": 0.1,
+        "legs/quads": 0.1,
+        "calves": 0.1,
+    },
+    equipment={"punching_bag"},
+    kcal_per_second=0.15,
+):
+    """Event representing boxing rounds, e.g. `boxing 3x3:00`."""
 
 
 @dataclass
