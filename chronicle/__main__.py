@@ -14,7 +14,6 @@ from chronicle.harvest.arc import ArcImportManager
 from chronicle.harvest.duolingo import DuolingoImportManager
 from chronicle.harvest.git import GitImportManager
 from chronicle.harvest.memrise import MemriseImportManager
-from chronicle.harvest.old import OldImportManager
 from chronicle.harvest.wikimedia import WikimediaImportManager
 from chronicle.timeline import Timeline, load_file
 from chronicle.view.objects import ObjectsHtmlViewer
@@ -66,7 +65,6 @@ def main() -> None:
         DuolingoImportManager,
         GitImportManager,
         MemriseImportManager,
-        OldImportManager,
     ]
 
     for manager in import_managers:
