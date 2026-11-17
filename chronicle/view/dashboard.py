@@ -78,6 +78,55 @@ def _get_alpha(metric_config: dict) -> float:
     return 0.9
 
 
+Period = tuple[date | None, date | None]
+"""Days from start to end inclusive, `None` for an open side."""
+
+
+def parse_periods(text: str) -> list[Period]:
+    """Parse periods like `2026-01-01/2026-02-01;2026-03-12/`.
+
+    Periods are separated by `;`, an empty start or end means that the period
+    is open on that side.
+    """
+    periods: list[Period] = []
+    for part in text.split(";"):
+        if not (part := part.strip()):
+            continue
+        start, separator, end = part.partition("/")
+        if not separator:
+            message: str = f"Period `{part}` should be `start/end`."
+            raise ValueError(message)
+        periods.append(
+            (
+                date.fromisoformat(start) if start else None,
+                date.fromisoformat(end) if end else None,
+            )
+        )
+    return periods
+
+
+def get_active_days(
+    periods: list[Period], first_day: date, count: int, alpha: float
+) -> list[bool]:
+    """Return for `count` days since `first_day` whether scores make sense.
+
+    The score is an average, so it makes sense only one averaging window,
+    `1 / (1 - alpha)` days, after the start of a period.
+    """
+    warm_up: timedelta = timedelta(days=round(1.0 / (1.0 - alpha)))
+    result: list[bool] = []
+    for i in range(count):
+        day: date = first_day + timedelta(days=i)
+        result.append(
+            any(
+                (start is None or start + warm_up <= day)
+                and (end is None or day <= end)
+                for start, end in periods
+            )
+        )
+    return result
+
+
 def _days_threshold(key: str, days: float, alpha: float) -> float:
     """Convert threshold given in days into EMA value.
 
@@ -112,8 +161,21 @@ class MetricData:
     display_settings: dict[str, str] = field(default_factory=dict)
     planned_today: float | None = None
     """Today's value if all planned events were done, if it differs."""
+    active: list[bool] | None = None
+    """For every value and today, whether the score makes sense for the day.
+
+    `None` means that the metric is always tracked.
+    """
+
+    def is_active(self, index: int) -> bool:
+        """Check whether the score of the day with the index makes sense."""
+        return self.active is None or (
+            0 <= index < len(self.active) and self.active[index]
+        )
 
     def get_r(self) -> float | None:
+        if not self.is_active(len(self.values)):
+            return None
         all_values = [*self.values, self.today]
         smoothed = make_ema(all_values, self.alpha)
         return compute_r(smoothed[-1], self.thresholds)
@@ -137,7 +199,8 @@ class MetricsSection:
 
     def get_min_r(self) -> float:
         return min(
-            r for metric in self.metrics if (r := metric.get_r()) is not None
+            (r for metric in self.metrics if (r := metric.get_r()) is not None),
+            default=_MAX_R,
         )
 
 
@@ -206,6 +269,12 @@ class DashboardData:
                 return _shave_day_extractor(
                     metric_id[len("shave_") : -len("_day")]
                 )
+            if metric_id.startswith("medication_") and metric_id.endswith(
+                "_day"
+            ):
+                return _medication_day_extractor(
+                    metric_id[len("medication_") : -len("_day")]
+                )
             if metric_id.startswith("muscle_") and metric_id.endswith("_day"):
                 return _muscle_extractor(
                     metric_id[len("muscle_") : -len("_day")]
@@ -261,6 +330,14 @@ class DashboardData:
                     today_value = 0.0
 
                 alpha: float = _get_alpha(metric_config)
+                active: list[bool] | None = None
+                if (periods := metric_config.get("periods")) and days:
+                    active = get_active_days(
+                        parse_periods(periods),
+                        days[0][0].date(),
+                        len(values) + 1,
+                        alpha,
+                    )
 
                 def _lv(cfg: dict, key: str) -> float | None:
                     v = cfg.get(key)
@@ -378,6 +455,7 @@ class DashboardData:
                             and round(planned, 2) != round(today_value, 2)
                             else None
                         ),
+                        active=active,
                     )
                 )
             self.metrics[section_label] = section
@@ -447,6 +525,12 @@ def _cut_day_extractor(object_id: str) -> Callable[[Summary], float]:
 
 def _shave_day_extractor(object_id: str) -> Callable[[Summary], float]:
     return lambda s: 1.0 if object_id in s.shaved else 0.0
+
+
+def _medication_day_extractor(
+    medication_id: str,
+) -> Callable[[Summary], float]:
+    return lambda s: 1.0 if medication_id.lower() in s.medicated else 0.0
 
 
 def _muscle_extractor(group: str) -> Callable[[Summary], float]:
@@ -776,10 +860,14 @@ def _mix(
     )
 
 
+INACTIVE_COLOR: str = "#cccccc"
+"""Color of days without a meaningful score, e.g. out of tracked periods."""
+
+
 def r_color(r: float | None) -> str:
     """Map a health score (0 to 3) to a palette color."""
     if r is None or math.isnan(r):
-        return "var(--empty)"
+        return INACTIVE_COLOR
     r = max(0.0, min(_MAX_R, r))
     if r < 1:
         rgb = _mix(_SYSTEM_RED, _SYSTEM_ORANGE_RED, r)
@@ -802,7 +890,7 @@ def daily_r(metric: MetricData, days: int) -> list[float | None]:
     if metric.discrete_thresholds is not None:
         for i in range(days):
             index = count - days + i
-            if index < 0:
+            if index < 0 or not metric.is_active(index):
                 result.append(None)
             elif all_values[index] > 0:
                 result.append(_MAX_R)
@@ -817,7 +905,7 @@ def daily_r(metric: MetricData, days: int) -> list[float | None]:
     series = metric.thresholds_series
     for i in range(days):
         index = count - days + i
-        if index < 0:
+        if index < 0 or not metric.is_active(index):
             result.append(None)
         else:
             thresholds = (
@@ -1118,7 +1206,11 @@ def bullet_html(metric: MetricData) -> str:
         """Return the part of the zone from start to end below the value."""
         return max(0.0, min(1.0, (value - start) / (end - start)))
 
+    is_active: bool = metric.is_active(len(metric.values))
+
     def color(value: float) -> str:
+        if not is_active:
+            return INACTIVE_COLOR
         return (
             r_color(compute_r(value, thresholds)) if limits else "var(--text)"
         )
