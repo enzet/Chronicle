@@ -93,8 +93,19 @@ class Object:
     prefix: ClassVar[str | None] = None
     """Prefix for the object."""
 
+    inline_value: ClassVar[str | None] = None
+    """Text the object was created from, if it is not declared.
+
+    E.g. `Dune` for `read Dune`.  Such an object is written as this text, not
+    as a reference.  Set for instances only.
+    """
+
     def __hash__(self) -> int:
         return hash(self.id)
+
+    def to_reference(self) -> str:
+        """Get command representation of the object as an event argument."""
+        return self.inline_value or f"@{self.id}"
 
     def to_string(self) -> str:
         """Get human-readable text representation of an object in English."""

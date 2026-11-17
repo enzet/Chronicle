@@ -112,7 +112,8 @@ class ListenPodcastEvent(Event):
             Argument(
                 "speed",
                 patterns=[re.compile(r"x(\d+(\.\d*))")],
-                extractors=[lambda groups: float(groups(2))],
+                extractors=[lambda groups: float(groups(1))],
+                command_printer=lambda x: f"x{float(x)}",
             )
         )
     )
@@ -177,6 +178,7 @@ class ListenMusicEvent(Event):
         .add(Argument("artist", prefix="by"))
         .add(Argument("album", prefix="on"))
         .add_class_argument("language", Language)
+        .add_class_argument("interval", Interval)
     )
 
     def get_duration(self) -> float | None:
@@ -189,7 +191,7 @@ class ListenMusicEvent(Event):
 
 @dataclass
 class ListenLectureEvent(Event):
-    """Event representing listening to a lecture."""
+    """Event representing attending or listening to a lecture or a talk."""
 
     title: str | None = None
     """Title of the lecture."""
@@ -201,7 +203,7 @@ class ListenLectureEvent(Event):
     """Duration of the lecture listening session."""
 
     arguments: ClassVar[Arguments] = (
-        Arguments(["listen lecture"], "listen lecture")
+        Arguments(["lecture", "listen_lecture"], "lecture")
         .add(Argument("title"))
         .add_class_argument("language", Language)
     )
@@ -351,8 +353,8 @@ class ReadEvent(Event):
         elif duration is not None:
             summary.register_read_pages(duration / 60 / 3 * ratio, language)
         else:
-            message: str = f"Event {self} has neither pages, nor duration."
-            raise ChronicleValueError(message, self)
+            # E.g. old records with only start time, nothing to register.
+            return
 
         # Register reading duration.
         # TODO(enzet): Check precision of the duration instead of the arbitrary
@@ -428,6 +430,15 @@ class WatchEvent(Event):
     subject: Subject | None = None
     """Categorised subject."""
 
+    place: Place | None = None
+    """Place where the video was watched."""
+
+    imdb_id: str | None = None
+    """IMDb identifier of the movie or episode, e.g. `tt0103064`."""
+
+    year: int | None = None
+    """Year of the movie or episode release."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["watch"], "watch")
         .add_object_argument("video", Video)
@@ -437,7 +448,7 @@ class WatchEvent(Event):
                 "subtitles",
                 patterns=[re.compile("_(..)")],
                 extractors=[lambda groups: Language(groups(1))],
-                command_printer=lambda x: f"_{x}",
+                command_printer=lambda x: f"_{x.code}",
             )
         )
         .add_class_argument("season", Season)
@@ -446,6 +457,23 @@ class WatchEvent(Event):
         .add_class_argument("interval", Interval)
         .add_class_argument("duration", Timedelta)
         .add_class_argument("subject", Subject)
+        # Not `at`: it is often a part of video titles.
+        .add_object_argument("place", Place, prefix="place:")
+        .add(
+            Argument(
+                "imdb_id",
+                patterns=[re.compile(r"(tt\d+)")],
+                extractors=[lambda groups: groups(1)],
+            )
+        )
+        .add(
+            Argument(
+                "year",
+                prefix="year:",
+                loader=lambda value, _: int(value),
+                command_printer=lambda x: f"year: {x}",
+            )
+        )
     )
 
     @override
@@ -477,7 +505,11 @@ class WatchEvent(Event):
             return self.interval.get_duration()
         if self.duration:
             return self.duration.total_seconds()
-        if not self.time.is_assumed and (duration := self.time.get_duration()):
+        if (
+            not self.time.is_assumed
+            and self.time.has_hours()
+            and (duration := self.time.get_duration())
+        ):
             return duration
 
         # Estimate episode length to be 40 minutes.
@@ -521,6 +553,9 @@ class ListenAudiobookEvent(Event):
     service: Service | None = None
     """Service used to listen to the audiobook."""
 
+    part: str | None = None
+    """Part, chapter, or lecture of the audiobook, e.g. `38` or `Socrates`."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["audiobook"], "listen to audiobook")
         .add_object_argument("audiobook", Audiobook)
@@ -533,7 +568,14 @@ class ListenAudiobookEvent(Event):
                 "speed",
                 loader=lambda value, _: float(value),
                 patterns=[re.compile(r"x(\d*\.\d*)")],
-                command_printer=lambda x: f"x{x}",
+                command_printer=lambda x: f"x{float(x)}",
+            )
+        )
+        .add(
+            Argument(
+                "part",
+                prefix="part:",
+                command_printer=lambda x: f"part: {x}",
             )
         )
     )
@@ -548,16 +590,28 @@ class ListenAudiobookEvent(Event):
     ) -> None:
         """Register this audiobook event in the summary statistics."""
 
-        if not self.interval and not self.volume and not self.duration:
-            message: str = (
-                f"Event {self} has neither interval, duration, nor volume."
+        message: str
+        time_duration: float | None = (
+            self.time.get_duration()
+            if not self.time.is_assumed and self.time.has_hours()
+            else None
+        )
+        if (
+            not self.interval
+            and not self.volume
+            and not self.duration
+            and not time_duration
+        ):
+            message = (
+                f"Event {self} has neither interval, duration, volume, nor "
+                "time span."
             )
             raise ChronicleSummaryError(message, self)
 
         language: Language | None = self.get_language()
         if not language:
-            message = f"Event {self} has no language."
-            raise ChronicleValueError(message, self)
+            # Old records may lack the language, there is nothing to register.
+            return
 
         duration: float | None = None
 
@@ -565,6 +619,8 @@ class ListenAudiobookEvent(Event):
             duration = self.interval.get_duration()
         elif self.duration:
             duration = self.duration.total_seconds()
+        elif not self.volume:
+            duration = time_duration
         elif self.volume:
             if not self.audiobook:
                 message = f"Cannot get audiobook for event {self}."

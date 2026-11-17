@@ -215,6 +215,33 @@ chronicle \
 - `--import-wikimedia`: import contributions from Wikimedia projects.
   Argument format is `<username>@<url>`, e.g. `User1@en.wikipedia.org`
   or `User2@wikidata.org`.
+- `--import-old`, `--import-old-movie`, `--import-old-podcast`: old Chronicle
+  JSON files with time line, movies, and podcasts.
+
+### Converting old JSON files
+
+Old Chronicle JSON files can be converted into `.chr` files:
+
+```shell
+chronicle \
+    --input objects.chr books.chr \
+    --import-old time_line.json \
+    --import-old-movie movies.json \
+    --import-old-podcast podcasts.json \
+    --old-output converted/
+```
+
+This writes `time_line.chr`, `movies.chr`, and `podcasts.chr` into
+`converted/`, then parses them on top of the `--input` files and checks that
+the result is exactly the same as the imported events and objects.
+
+  - Objects declared in `--input` files are reused (e.g. a book with the same
+    title, or `@netflix` for `@netflix`), other objects are declared in the
+    written files.  So written files should be loaded together with the same
+    `--input` files.
+  - Record keys that have no corresponding event or object fields are kept in
+    the event comment (text after ` -- `), so no information is lost.
+  - Records of unknown types become `do` events with the type as description.
 
 ## Vim Syntax Highlighting
 

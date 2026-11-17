@@ -401,7 +401,14 @@ class LearnEvent(Event):
         .add_class_argument("subject", Subject)
         .add_object_argument("service", Service)
         .add_class_argument("duration", Timedelta)
-        .add(Argument("actions", prefix="actions:"))
+        .add(
+            Argument(
+                "actions",
+                prefix="actions:",
+                loader=lambda value, _: float(value),
+                command_printer=lambda x: f"actions: {x:g}",
+            )
+        )
         .add_class_argument("tags", Tags)
     )
 
@@ -412,8 +419,8 @@ class LearnEvent(Event):
         message: str
 
         if not self.subject:
-            message = f"Event {self} doesn't have subject."
-            raise ChronicleValueError(message, self)
+            # Old records may lack the subject, there is nothing to register.
+            return
 
         if not isinstance(self.subject, Subject):
             message = f"Event {self} has invalid subject."
@@ -510,6 +517,8 @@ class WriteEvent(Event):
 class BedEvent(Event):
     """Event representing going to bed."""
 
+    arguments: ClassVar[Arguments] = Arguments(["bed"], "bed")
+
 
 @dataclass
 class BuyEvent(Event):
@@ -582,8 +591,14 @@ class CallEvent(Event):
     video: str | None = None
     """Type of video call: either `camera` or `screen`."""
 
-    arguments: ClassVar[Arguments] = Arguments(["call"], "call").add(
-        Argument("with_", prefix="to")
+    service: Service | None = None
+    """Service used for the call, e.g. Telegram."""
+
+    arguments: ClassVar[Arguments] = (
+        Arguments(["call"], "call")
+        .add(Argument("with_", prefix="to"))
+        .add(Argument("video", patterns=[re.compile(r"(camera|screen)")]))
+        .add_object_argument("service", Service)
     )
 
 
@@ -613,14 +628,21 @@ class ReviewEvent(Event):
     project: str | None = None
     """Project being reviewed."""
 
-    arguments: ClassVar[Arguments] = Arguments(["review"], "review").add(
-        Argument("project")
+    language: Language | None = None
+    """Language of the reviewed text."""
+
+    arguments: ClassVar[Arguments] = (
+        Arguments(["review"], "review")
+        .add(Argument("project"))
+        .add_class_argument("language", Language)
     )
 
 
 @dataclass
 class IronEvent(Event):
     """Event representing ironing clothes."""
+
+    arguments: ClassVar[Arguments] = Arguments(["iron"], "iron")
 
 
 @dataclass
@@ -645,28 +667,28 @@ class ResearchEvent(Event):
 class VoteEvent(Event):
     """Event representing voting."""
 
+    arguments: ClassVar[Arguments] = Arguments(["vote"], "vote")
+
 
 @dataclass
 class SiteDefectsEvent(Event):
     """Event representing finding site defects."""
+
+    arguments: ClassVar[Arguments] = Arguments(["site_defects"], "site_defects")
 
 
 @dataclass
 class VomitEvent(Event):
     """Event representing vomiting."""
 
-
-@dataclass
-class DrawEvent(Event):
-    """Event representing drawing something."""
-
-    tool: str | None = None
-    """Tool used for drawing."""
+    arguments: ClassVar[Arguments] = Arguments(["vomit"], "vomit")
 
 
 @dataclass
 class PainEvent(Event):
     """Event representing experiencing pain."""
+
+    arguments: ClassVar[Arguments] = Arguments(["pain"], "pain")
 
 
 @dataclass
@@ -848,9 +870,7 @@ class PayEvent(Event):
     arguments: ClassVar[Arguments] = (
         Arguments(["pay"], "pay")
         .add(Argument("goods", prefix="for"))
-        .add(
-            Argument("cost", command_printer=lambda x: f"{x.value}{x.currency}")
-        )
+        .add_class_argument("cost", Cost)
     )
 
     @override
@@ -1064,3 +1084,59 @@ class SmokeEvent(Event):
     ) -> None:
         if is_main:
             summary.register_smoking(self.count)
+
+
+@dataclass
+class DiscussEvent(Event):
+    """Event representing discussing something with somebody."""
+
+    subject: str | None = None
+    """What was discussed."""
+
+    with_: str | None = None
+    """Who participated in the discussion."""
+
+    arguments: ClassVar[Arguments] = (
+        Arguments(["discuss"], "discuss")
+        .add(Argument("subject"))
+        .add(Argument("with_", prefix="with"))
+        .add_class_argument("tags", Tags)
+    )
+
+
+@dataclass
+class TemperatureEvent(Event):
+    """Event representing a body temperature measurement."""
+
+    temperature: float | None = None
+    """Body temperature in degrees Celsius."""
+
+    arguments: ClassVar[Arguments] = Arguments(
+        ["temperature"], "temperature"
+    ).add(
+        Argument(
+            "temperature",
+            patterns=[re.compile(r"(\d+(?:\.\d+)?)C")],
+            extractors=[lambda groups: float(groups(1))],
+            command_printer=lambda x: f"{x}C",
+        )
+    )
+
+
+@dataclass
+class HeartRateEvent(Event):
+    """Event representing a heart rate measurement."""
+
+    heart_rate: float | None = None
+    """Heart rate in beats per minute."""
+
+    arguments: ClassVar[Arguments] = Arguments(
+        ["heart_rate"], "heart_rate"
+    ).add(
+        Argument(
+            "heart_rate",
+            patterns=[re.compile(r"(\d+(?:\.\d+)?)bpm")],
+            extractors=[lambda groups: float(groups(1))],
+            command_printer=lambda x: f"{x:g}bpm",
+        )
+    )

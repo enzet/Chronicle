@@ -8,10 +8,7 @@ from typing import TYPE_CHECKING, TextIO
 
 from rich.console import Console
 
-from chronicle.errors import (
-    ChronicleObjectNotFoundError,
-    ChronicleUnknownTypeError,
-)
+from chronicle.errors import ChronicleValueError
 from chronicle.harvest.apple_health import AppleHealthImportManager
 from chronicle.harvest.arc import ArcImportManager
 from chronicle.harvest.duolingo import DuolingoImportManager
@@ -19,7 +16,7 @@ from chronicle.harvest.git import GitImportManager
 from chronicle.harvest.memrise import MemriseImportManager
 from chronicle.harvest.old import OldImportManager
 from chronicle.harvest.wikimedia import WikimediaImportManager
-from chronicle.timeline import CommandParser, Timeline
+from chronicle.timeline import Timeline, load_file
 from chronicle.view.objects import ObjectsHtmlViewer
 
 if TYPE_CHECKING:
@@ -260,38 +257,9 @@ def main() -> None:
 
     if arguments.input:
         for file_name in arguments.input:
-            path: Path = Path(file_name)
-            if file_name.endswith(".chr"):
-                logger.info("Importing data from `%s`.", file_name)
-                parser: CommandParser = CommandParser(timeline, path)
-                unknown_types: list[ChronicleUnknownTypeError] = []
-                with path.open(encoding="utf-8") as input_file:
-                    for line_number, line in enumerate(input_file):
-                        try:
-                            parser.parse_command(line[:-1].strip(), line_number)
-                        except ChronicleUnknownTypeError as error:
-                            unknown_types.append(error)
-                        except ChronicleObjectNotFoundError as error:
-                            logger.warning(
-                                "Skipping line %d: %s",
-                                line_number + 1,
-                                error.object_id,
-                            )
-                if unknown_types:
-                    logger.warning(
-                        "%d unknown types in file `%s`: %s.",
-                        len(unknown_types),
-                        file_name,
-                        ", ".join(
-                            {f"`{error.type_}`" for error in unknown_types}
-                        ),
-                    )
-            elif file_name.endswith(".vcf"):
-                from chronicle.harvest.vcf import VcfImporter
-
-                importer = VcfImporter(Path(file_name))
-                importer.import_data(timeline)
-            else:
+            try:
+                load_file(timeline, Path(file_name))
+            except ChronicleValueError:
                 logger.critical("Unknown format of file `%s`.", file_name)
                 sys.exit(1)
 

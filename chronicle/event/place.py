@@ -28,6 +28,7 @@ def load_place(value: str, objects: Objects) -> Place | None:
         return found
 
     place = Place.from_value(value)
+    place.inline_value = value
     objects.set_object("CHRONICLE_DEFAULT_" + value, place)
     return place
 
@@ -48,7 +49,7 @@ class PlaceEvent(Event):
             Argument(
                 "place",
                 loader=load_place,
-                command_printer=lambda x: f"@{x.id}",
+                command_printer=lambda x: x.to_reference(),
             )
         )
         .add(
@@ -56,6 +57,7 @@ class PlaceEvent(Event):
                 "persons",
                 prefix="with",
                 loader=lambda value, _: [Person(x) for x in value.split(";")],
+                command_printer=lambda x: ";".join(person.id for person in x),
             )
         )
     )
@@ -179,3 +181,128 @@ class UniversityEvent(PlaceEvent):
         ["university"], "university"
     )
     color: ClassVar[str] = "#CC0000"
+
+
+@dataclass
+class AirportEvent(TransportPlaceEvent):
+    """Event representing being at an airport."""
+
+    arguments: ClassVar[Arguments] = TransportPlaceEvent.arguments.replace(
+        ["airport"], "airport"
+    )
+
+
+@dataclass
+class ApartmentEvent(PlaceEvent):
+    """Event representing being at somebody's apartment."""
+
+    arguments: ClassVar[Arguments] = PlaceEvent.arguments.replace(
+        ["apartment"], "apartment"
+    )
+    color: ClassVar[str] = "#EEEEDD"
+
+
+@dataclass
+class BankEvent(PlaceEvent):
+    """Event representing being at a bank."""
+
+    arguments: ClassVar[Arguments] = PlaceEvent.arguments.replace(
+        ["bank"], "bank"
+    )
+    color: ClassVar[str] = "#880088"
+
+
+@dataclass
+class CanteenEvent(CafeEvent):
+    """Event representing being at a canteen."""
+
+    arguments: ClassVar[Arguments] = CafeEvent.arguments.replace(
+        ["canteen"], "canteen"
+    )
+
+
+@dataclass
+class ChurchEvent(PlaceEvent):
+    """Event representing being at a church or a monastery."""
+
+    arguments: ClassVar[Arguments] = PlaceEvent.arguments.replace(
+        ["church"], "church"
+    )
+    color: ClassVar[str] = "#CCCCCC"
+
+
+@dataclass
+class GovernmentEvent(PlaceEvent):
+    """Event representing being at a government office."""
+
+    arguments: ClassVar[Arguments] = PlaceEvent.arguments.replace(
+        ["government"], "government"
+    )
+    color: ClassVar[str] = "#CCCCCC"
+
+
+@dataclass
+class HostelEvent(HotelEvent):
+    """Event representing being at a hostel."""
+
+    arguments: ClassVar[Arguments] = HotelEvent.arguments.replace(
+        ["hostel"], "hostel"
+    )
+
+
+@dataclass
+class InstituteEvent(PlaceEvent):
+    """Event representing being at a research institute."""
+
+    arguments: ClassVar[Arguments] = PlaceEvent.arguments.replace(
+        ["institute"], "institute"
+    )
+    color: ClassVar[str] = "#CC0000"
+
+
+@dataclass
+class MuseumEvent(PlaceEvent):
+    """Event representing being at a museum."""
+
+    arguments: ClassVar[Arguments] = PlaceEvent.arguments.replace(
+        ["museum"], "museum"
+    )
+    color: ClassVar[str] = "#008800"
+
+
+@dataclass
+class OfficeEvent(PlaceEvent):
+    """Event representing being at an office."""
+
+    arguments: ClassVar[Arguments] = PlaceEvent.arguments.replace(
+        ["office"], "office"
+    )
+    color: ClassVar[str] = "#CC0000"
+
+
+@dataclass
+class ShoppingMallEvent(ShopEvent):
+    """Event representing being at a shopping mall."""
+
+    arguments: ClassVar[Arguments] = ShopEvent.arguments.replace(
+        ["shopping_mall"], "shopping_mall"
+    )
+
+
+@dataclass
+class SportCenterEvent(PlaceEvent):
+    """Event representing being at a sport center."""
+
+    arguments: ClassVar[Arguments] = PlaceEvent.arguments.replace(
+        ["sport_center"], "sport_center"
+    )
+    color: ClassVar[str] = "#008800"
+
+
+@dataclass
+class TrainStationEvent(TransportPlaceEvent):
+    """Event representing being at a train station."""
+
+    arguments: ClassVar[Arguments] = TransportPlaceEvent.arguments.replace(
+        ["train_station"], "train_station"
+    )

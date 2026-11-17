@@ -106,6 +106,11 @@ class WikidataId(Value):
     patterns: ClassVar[list[re.Pattern]] = [re.compile(r"Q\d+")]
     extractors: ClassVar[list[Callable]] = [lambda groups: int(groups(0)[1:])]
 
+    @staticmethod
+    def format(value: int) -> str:
+        """Get command representation, e.g. `Q42`."""
+        return f"Q{value}"
+
 
 COLOR_SCHEME_DARK_BLUE: list[Color] = [
     Color("#4a28b2"),
@@ -238,6 +243,10 @@ class Subject(Value):
         """Get string representation of the subject."""
         return "/" + "/".join(self.subject)
 
+    def to_command(self) -> str:
+        """Get command representation, e.g. `/language/fr`."""
+        return self.to_string()
+
     @classmethod
     def from_string(cls, string: str) -> Self:
         return cls(string.removeprefix("/").split("/"))
@@ -255,6 +264,11 @@ class Tags(Value):
         lambda groups: set(groups(1).split(","))
     ]
 
+    @staticmethod
+    def format(values: set[str]) -> str:
+        """Get command representation, e.g. `!fiction,favorite`."""
+        return "!" + ",".join(sorted(values))
+
 
 @dataclass
 class ProgrammingLanguage(Value):
@@ -271,6 +285,10 @@ class ProgrammingLanguage(Value):
     extractors: ClassVar[list[Callable]] = [
         lambda groups: ProgrammingLanguage(groups("code"))
     ]
+
+    def to_command(self) -> str:
+        """Get command representation, e.g. `.py`."""
+        return f".{self.code}"
 
 
 @dataclass
@@ -385,6 +403,10 @@ class Cost(Value):
         lambda groups: Cost(value=float(groups("v")), currency=groups("c"))
     ]
 
+    def to_command(self) -> str:
+        """Get command representation, e.g. `15usd`."""
+        return f"{_num(self.value)}{self.currency}"
+
 
 @dataclass
 class Distance(Value):
@@ -403,6 +425,11 @@ class Distance(Value):
         lambda groups: float(groups("v")),
         lambda groups: float(groups("v")) * 1000.0,
     ]
+
+    @staticmethod
+    def format(value: float) -> str:
+        """Get command representation in meters, e.g. `5200m`."""
+        return f"{_num(value)}m"
 
 
 @dataclass
@@ -434,6 +461,11 @@ class Speed(Value):
         lambda groups: float(groups("v")),
     ]
 
+    @staticmethod
+    def format(value: float) -> str:
+        """Get command representation, e.g. `12km/h`."""
+        return f"{_num(value)}km/h"
+
 
 @dataclass
 class Pace(Value):
@@ -445,6 +477,11 @@ class Pace(Value):
     extractors: ClassVar[list[Callable]] = [
         lambda groups: Timedelta.from_code(groups(1)),
     ]
+
+    @staticmethod
+    def format(value: Timedelta) -> str:
+        """Get command representation, e.g. `5:13/km`."""
+        return f"{value.to_command()}/km"
 
 
 @dataclass
@@ -458,6 +495,11 @@ class Kilocalories(Value):
         re.compile(r"(?P<v>\d+(\.\d+)?)kcal")
     ]
     extractors: ClassVar[list[Callable]] = [lambda groups: float(groups("v"))]
+
+    @staticmethod
+    def format(value: float) -> str:
+        """Get command representation, e.g. `79kcal`."""
+        return f"{_num(value)}kcal"
 
 
 @dataclass
@@ -717,18 +759,59 @@ class Season(Value):
     patterns: ClassVar[list[re.Pattern]] = [re.compile(r"[Ss](\d+)")]
     extractors: ClassVar[list[Callable]] = [lambda groups: int(groups(1))]
 
+    @staticmethod
+    def format(value: int) -> str:
+        """Get command representation, e.g. `s2`."""
+        return f"s{value}"
+
 
 @dataclass
 class Episode(Value):
-    """Episode number."""
+    """Episode number or name.
+
+    Numbered episode is written as `e5`, named one as `episode: Pilot`.
+    """
 
     episode_id: int | str
     """Episode identifier.
 
     Sometimes it's not a number, but a string."""
 
+    prefix: ClassVar[str | None] = "episode:"
     patterns: ClassVar[list[re.Pattern]] = [re.compile(r"[Ee](\d+)")]
     extractors: ClassVar[list[Callable]] = [lambda groups: groups(1)]
+
+    @staticmethod
+    def format(value: str) -> str:
+        """Get command representation, e.g. `e5` or `episode: Pilot`."""
+        if str(value).isdigit():
+            return f"e{value}"
+        return f"episode: {value}"
+
+
+VOLUME_SUFFIXES: dict[str, str] = {
+    "pages": "p",
+    "percent": "%",
+    "words": "w",
+    "four_inches_pages": "fip",
+    "screens": "scr",
+    "slides": "sl",
+    "lines": "ln",
+    "x_three_pages": "x3p",
+}
+"""Command suffixes of volume measures."""
+
+VOLUME_MEASURES: dict[str, str] = {v: k for k, v in VOLUME_SUFFIXES.items()}
+"""Volume measures by their command suffixes."""
+
+
+def _num(value: float | None) -> str:
+    """Get compact command representation of a number: `5` or `5.5`."""
+    if value is None:
+        return ""
+    if float(value).is_integer():
+        return str(int(value))
+    return str(value)
 
 
 @dataclass
@@ -772,6 +855,11 @@ class Volume(Value):
         re.compile(r"(?P<value>\d+(\.\d*)?)%"),
         re.compile(r"(?P<value>\d+(\.\d*)?)p"),
         re.compile(r"(?P<value>\d+(\.\d*)?)w"),
+        re.compile(
+            r"(?P<from>\d+(\.\d*)?)/(?P<to>\d+(\.\d*)?)"
+            r"(/(?P<of>\d+(\.\d*)?))?(?P<suffix>fip|scr|sl|ln|x3p|w)"
+        ),
+        re.compile(r"(?P<value>\d+(\.\d*)?)(?P<suffix>fip|scr|sl|ln|x3p)"),
     ]
 
     extractors: ClassVar[list[Callable]] = [
@@ -803,6 +891,16 @@ class Volume(Value):
         lambda groups: Volume(value=float(groups("value")), measure="percent"),
         lambda groups: Volume(value=float(groups("value")), measure="pages"),
         lambda groups: Volume(value=float(groups("value")), measure="words"),
+        lambda groups: Volume(
+            from_=float(groups("from")),
+            to_=float(groups("to")),
+            of=float(groups("of")) if groups("of") else None,
+            measure=VOLUME_MEASURES[groups("suffix")],
+        ),
+        lambda groups: Volume(
+            value=float(groups("value")),
+            measure=VOLUME_MEASURES[groups("suffix")],
+        ),
     ]
 
     def __hash__(self) -> int:
@@ -853,42 +951,45 @@ class Volume(Value):
         return None
 
     def to_command(self) -> str:
-        match self.measure:
-            case "pages":
-                return (
-                    f"{self.value}p"
-                    if self.value
-                    else f"{self.from_}/{self.to_}p"
-                )
-            case "percent":
-                return (
-                    f"{self.value}%"
-                    if self.value
-                    else f"{self.from_}/{self.to_}%"
-                )
-            case "screens":
-                return (
-                    f"{self.value}scr"
-                    if self.value
-                    else f"{self.from_}/{self.to_}scr"
-                )
-            case "slides":
-                return (
-                    f"{self.value}sl"
-                    if self.value
-                    else f"{self.from_}/{self.to_}sl"
-                )
-            case "four_inches_pages":
-                return (
-                    f"{self.value}fip"
-                    if self.value
-                    else f"{self.from_}/{self.to_}fip"
-                )
-        if not self.of:
-            message: str = "`of` should be set for custom measure."
+        """Get command representation, e.g. `10/20p` or `10/20/300fip`.
+
+        :raises ChronicleValueError: if the volume cannot be represented
+        """
+        message: str
+        has_range: bool = self.from_ is not None and self.to_ is not None
+
+        if self.measure is None:
+            if has_range and self.of:
+                return f"{_num(self.from_)}/{_num(self.to_)}/{_num(self.of)}"
+            if self.value is not None and self.of:
+                return f"{_num(self.value)}/{_num(self.of)}"
+            message = f"Cannot represent volume `{self}` without measure."
             raise ChronicleValueError(message, self)
 
-        return f"{self.from_}/{self.to_}/{self.of}"
+        suffix: str | None = VOLUME_SUFFIXES.get(self.measure)
+        if suffix is None:
+            message = f"Unknown volume measure `{self.measure}`."
+            raise ChronicleValueError(message, self)
+
+        # Percent volume always has `of` equal to 100, it is implied.
+        of: float | None = None if self.measure == "percent" else self.of
+
+        if has_range and self.value is None:
+            if of is not None:
+                return f"{_num(self.from_)}/{_num(self.to_)}/{_num(of)}{suffix}"
+            return f"{_num(self.from_)}/{_num(self.to_)}{suffix}"
+
+        if (
+            self.value is not None
+            and not has_range
+            and of is None
+            and self.from_ is None
+            and self.to_ is None
+        ):
+            return f"{_num(self.value)}{suffix}"
+
+        message = f"Cannot represent volume `{self}`."
+        raise ChronicleValueError(message, self)
 
     def to_string(self) -> str:
         match self.measure:
@@ -963,9 +1064,9 @@ class AudiobookVolume(Value):
     def to_command(self) -> str:
         match self.measure:
             case "percent":
-                return f"{self.from_}/{self.to_}%"
+                return f"{_num(self.from_)}/{_num(self.to_)}%"
             case "seconds":
-                return f"{self.from_}/{self.to_}s"
+                return f"{_num(self.from_)}/{_num(self.to_)}s"
         message: str = f"Unknown measure `{self.measure}`."
         raise ChronicleValueError(message, self)
 
@@ -996,6 +1097,11 @@ class Integers(Value):
             int(groups(0).split("x")[0]) * [int(groups(0).split("x")[1])]
         ),
     ]
+
+    @staticmethod
+    def format(values: list[int]) -> str:
+        """Get command representation, e.g. `10,12,8`."""
+        return ",".join(str(int(x)) for x in values)
 
 
 @dataclass
@@ -1060,6 +1166,10 @@ class Mass(Value):
         lambda groups: Mass(float(groups("v"))),
     ]
 
+    def to_command(self) -> str:
+        """Get command representation, e.g. `54.3kg`."""
+        return f"{_num(self.value)}kg"
+
 
 @dataclass
 class Weights(Value):
@@ -1109,3 +1219,8 @@ class Weights(Value):
             ]
         ),
     ]
+
+    @staticmethod
+    def format(values: list[float]) -> str:
+        """Get command representation, e.g. `8kg,10kg`."""
+        return ",".join(f"{_num(x)}kg" for x in values)

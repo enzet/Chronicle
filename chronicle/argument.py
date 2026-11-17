@@ -267,6 +267,7 @@ class Arguments:
         class_: type,
         *,
         printer: Callable[[Any], str] | None = None,
+        command_printer: Callable[[Any], str] | None = None,
     ) -> Self:
         """Add argument using value class.
 
@@ -274,12 +275,19 @@ class Arguments:
 
         :param printer: function to convert the argument value to its command
             representation, used for text, command, and HTML output
+        :param command_printer: function to convert the argument value to its
+            command representation only; by default, `format` static method
+            of the value class is used if it exists
         """
         argument: Argument = Argument(name)
         if printer is not None:
             argument.pretty_printer = printer
             argument.command_printer = printer
             argument.html_printer = lambda _, value: html.escape(printer(value))
+        if command_printer is None:
+            command_printer = getattr(class_, "format", None)
+        if command_printer is not None:
+            argument.command_printer = command_printer
 
         assert (
             hasattr(class_, "patterns") and hasattr(class_, "extractors")
@@ -318,11 +326,15 @@ class Arguments:
         *,
         is_insert: bool = False,
         is_main: bool = False,
+        prefix: str | None = None,
     ) -> Self:
         """Add argument using object class.
 
         Value of this argument is a link to an object or a simple description
         of an object.
+
+        :param prefix: prefix word of the argument instead of the default
+            prefix of the object class
         """
 
         def object_loader(value: str, objects: Objects) -> Any:
@@ -330,18 +342,19 @@ class Arguments:
             if value.startswith("@"):
                 return objects.get_object(value)
             new_object = class_.from_value(value)
+            new_object.inline_value = value
             objects.set_object("CHRONICLE_DEFAULT_" + value, new_object)
             return new_object
 
         def to_command(value: Any) -> str:
-            return f"@{value.id}"
+            return value.to_reference()
 
         argument: Argument = Argument(
             name,
             loader=object_loader,
             command_printer=to_command,
             html_printer=lambda objects, value: value.to_argument_html(objects),
-            prefix=class_.prefix,
+            prefix=prefix or class_.prefix,
         )
         if is_insert:
             self.arguments.insert(0, argument)
@@ -401,42 +414,64 @@ class Arguments:
             return f"{v:.2f}"
         return str(v)
 
-    def to_object_command(self, value: Any) -> str:
-        """Convert entity with arguments to normalized command."""
+    def get_main_argument(self) -> Argument | None:
+        """Get argument that takes words not matched by other arguments."""
+
+        if self.main_argument:
+            return self.main_argument
+        if self.arguments and not self.arguments[0].patterns:
+            return self.arguments[0]
+        return None
+
+    def to_command_parts(self, value: Any) -> list[str]:
+        """Get command representation of argument values of an entity.
+
+        The main argument goes first: words after a prefixed argument would be
+        parsed as a part of its value.  Values of arguments that have a prefix
+        and do not match argument patterns are preceded by the prefix, e.g.
+        `using @netflix`.
+        """
+        main: Argument | None = self.get_main_argument()
+        arguments: list[Argument] = [main] if main else []
+        arguments += [x for x in self.arguments if x is not main]
 
         parts: list[str] = []
-        for argument in self.arguments:
-            if not hasattr(value, argument.key) or not getattr(
-                value, argument.key
-            ):
+        for argument in arguments:
+            if not hasattr(value, argument.key):
+                logger.error("No %s of %s.", argument.key, value)
+                continue
+            if not getattr(value, argument.key):
                 continue
             try:
-                string = self._value_to_command_string(
+                string: str = self._value_to_command_string(
                     argument, getattr(value, argument.key)
                 )
-                if string:
-                    parts.append(string)
             except AttributeError:
                 logger.exception(
                     "Cannot print command for %s of %s.", argument.key, value
                 )
-        return " ".join(parts)
+                continue
+            if not string:
+                continue
+            if (
+                argument.prefix
+                and not string.startswith(argument.prefix + " ")
+                and not any(
+                    pattern.fullmatch(string)
+                    for pattern in argument.patterns or []
+                )
+            ):
+                string = f"{argument.prefix} {string}"
+            parts.append(string)
+        return parts
+
+    def to_object_command(self, value: Any) -> str:
+        """Convert entity with arguments to normalized command."""
+        return " ".join(self.to_command_parts(value))
 
     def to_command(self, event: Event) -> str:
         """Get command representation of event."""
-
-        parts: list[str] = [self.prefixes[0]]
-        for argument in self.arguments:
-            if not hasattr(event, argument.key):
-                logger.error("No %s of %s.", argument.key, event)
-                continue
-            if getattr(event, argument.key):
-                string = self._value_to_command_string(
-                    argument, getattr(event, argument.key)
-                )
-                if string:
-                    parts.append(string)
-        return " ".join(parts)
+        return " ".join([self.prefixes[0], *self.to_command_parts(event)])
 
     def replace(self, prefixes: list[str], command: str) -> Arguments:
         new_arguments = copy.deepcopy(self)

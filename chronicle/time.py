@@ -294,7 +294,8 @@ class Timedelta:
     delta: timedelta = timedelta()
 
     patterns: ClassVar[list[re.Pattern]] = [
-        re.compile(rf"({DELTA_PATTERN_TEXT}|\?)(,({DELTA_PATTERN_TEXT}|\?))*")
+        # Unknown values are marked with `?`, at least one value is known.
+        re.compile(rf"(\?,)*{DELTA_PATTERN_TEXT}(,({DELTA_PATTERN_TEXT}|\?))*")
     ]
 
     extractors: ClassVar[list[Callable]] = [
@@ -447,6 +448,19 @@ class Time:
             (self.start.to_pseudo_edtf_time() if self.start else "")
             + "/"
             + (self.end.to_pseudo_edtf_time() if self.end else "")
+        )
+
+    def has_hours(self) -> bool:
+        """Check whether both bounds are known with at least hour precision.
+
+        E.g. `2000-01-01/2001-01-01` is a vague period, while
+        `2000-01-01T10:00/2000-01-01T11:00` is a precise one.
+        """
+        return (
+            self.start is not None
+            and self.end is not None
+            and self.start.hour is not None
+            and self.end.hour is not None
         )
 
     def get_duration(self) -> float | None:

@@ -50,6 +50,9 @@ class Event:
     tags: set[str] = field(default_factory=set)
     """Arbitrary user tag set for an event."""
 
+    comment: str | None = None
+    """Free-form comment: text after ` -- ` in the event command."""
+
     def __post_init__(self) -> None:
         assert self.time
 
@@ -185,8 +188,11 @@ class Event:
         return self.arguments.to_html(objects, self, exclude)
 
     def to_command(self) -> str:
-        """Get command representation of an event."""
-        return self.arguments.to_command(self)
+        """Get command representation of an event, without time."""
+        command: str = self.arguments.to_command(self)
+        if self.comment:
+            command += f" -- {self.comment}"
+        return command
 
     @classmethod
     def get_name(cls) -> str:

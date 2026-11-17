@@ -6,6 +6,7 @@ from pathlib import Path
 
 from chronicle.settings import Settings
 from chronicle.timeline import CommandParser
+from chronicle.view.dashboard import DAY_THRESHOLD
 from chronicle.view.scores import generate_scores_html
 
 
@@ -32,7 +33,11 @@ def test_scores_have_square_for_every_metric_and_day(tmp_path: Path) -> None:
     )
     parser: CommandParser = CommandParser()
     parser.parse_commands(["2026-01-01", "drink 200ml water"])
-    start: date = datetime.now().astimezone().date() - timedelta(days=4)
+    # Before `DAY_THRESHOLD` hours, the current day is still the previous one.
+    today: date = (
+        datetime.now().astimezone() - timedelta(hours=DAY_THRESHOLD)
+    ).date()
+    start: date = today - timedelta(days=4)
     html: str = generate_scores_html(
         parser.timeline, Settings(settings_path), start
     )

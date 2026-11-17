@@ -3,9 +3,10 @@
 Every day is a column of small squares, one per metric, colored by the metric
 score. Metrics are grouped by dashboard sections, and inside a group the
 squares of every day are sorted by score: the worst on top, the best at the
-bottom.
+bottom, and squares without data below them.
 """
 
+import math
 from datetime import date, datetime, timedelta
 from html import escape
 from pathlib import Path
@@ -74,11 +75,15 @@ def generate_scores_html(
             (metric.label, daily_r(metric, days)) for metric in section.metrics
         ]
         for column, day in enumerate(dates):
-            # Days without a meaningful score go on top, then from the worst
-            # to the best.
+            # From the worst to the best, days without a meaningful score go
+            # to the bottom.
             cells = sorted(
                 ((rs[column], label) for label, rs in scores),
-                key=lambda cell: -1.0 if cell[0] is None else cell[0],
+                key=lambda cell: (
+                    (True, 0.0)
+                    if cell[0] is None or math.isnan(cell[0])
+                    else (False, cell[0])
+                ),
             )
             for row, (r, label) in enumerate(cells):
                 fill: str = f'fill="{r_color(r)}"'

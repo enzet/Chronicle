@@ -36,6 +36,7 @@ class TransportEvent(Event):
                 "place_ids",
                 patterns=[re.compile(r"@[a-zA-Z0-9_]+(/@[a-zA-Z0-9_]+)+")],
                 extractors=[lambda groups: groups(0).split("/")],
+                command_printer="/".join,
             )
         )
         .add(
@@ -46,6 +47,7 @@ class TransportEvent(Event):
                 extractors=[
                     lambda groups: [Person(x) for x in groups(0).split(";")]
                 ],
+                command_printer=lambda x: ";".join(person.id for person in x),
             )
         )
         .add(
@@ -53,6 +55,7 @@ class TransportEvent(Event):
                 "is_transit",
                 patterns=[re.compile(r"(transit)")],
                 extractors=[lambda groups: groups(0) == "transit"],
+                command_printer=lambda _: "transit",
             )
         )
     )
@@ -143,15 +146,17 @@ class TrainEvent(TransportEvent):
         .add(
             Argument(
                 "carriage",
-                patterns=[re.compile(r"c([^ ]*)")],
-                extractors=[lambda groups: groups(0)],
+                patterns=[re.compile(r"c(\d+)")],
+                extractors=[lambda groups: groups(1)],
+                command_printer=lambda x: f"c{x}",
             )
         )
         .add(
             Argument(
                 "seat",
-                patterns=[re.compile(r"s([^ ]*)")],
-                extractors=[lambda groups: groups(0)],
+                patterns=[re.compile(r"s(\d+[A-Za-z]?)")],
+                extractors=[lambda groups: groups(1)],
+                command_printer=lambda x: f"s{x}",
             )
         )
     )

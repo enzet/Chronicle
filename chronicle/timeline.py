@@ -46,6 +46,8 @@ __email__ = "me@enzet.ru"
 DATE_PATTERN: Pattern = re_compile(
     r"(\d\d\d\d-\d\d-\d\d)( (Mo|Tu|We|Th|Fr|Sa|Su))?"
 )
+COMMENT_PATTERN: Pattern = re_compile(r"(?:^| )--(?: |$)")
+"""Start of a comment: `--` as a separate word."""
 
 
 def type_to_class(type_id: str, ending: str) -> type[Event] | None:
@@ -118,6 +120,7 @@ class Timeline:
         is_task: bool = False,
         is_planned: bool = False,
         is_scheduled: bool = False,
+        comment: str | None = None,
     ) -> None:
         """Parse string command describing an event.
 
@@ -128,6 +131,7 @@ class Timeline:
         :param is_planned: whether the event didn't happen (planned event)
         :param is_scheduled: whether the event is planned with `>>>`: it is
             stored in `tasks` instead of `events`
+        :param comment: text of the comment after the event command
         """
         if not command.strip():
             return
@@ -164,7 +168,7 @@ class Timeline:
                 )
                 raise ChronicleValueError(message)
 
-        if len(tokens) == 1:
+        if len(tokens) == 1 and prefix not in self.prefix_to_class:
             message = (
                 f"Not recognized as event or object: `{command}`: not enough "
                 f"words."
@@ -177,6 +181,7 @@ class Timeline:
             )
             event.is_task = is_task
             event.is_planned = is_planned or is_scheduled
+            event.comment = comment
             if is_scheduled:
                 self.tasks.append(event)
                 return
@@ -663,11 +668,14 @@ class CommandParser:
 
         tokens: list[str] = [x for x in command.split(" ") if x]
 
+        comment: str | None = None
         if "--" in tokens:
-            # Remove comment.
+            # Remove comment, it is stored in the event.
             tokens = tokens[: tokens.index("--")]
             if not tokens:
                 return
+            if match := COMMENT_PATTERN.search(command):
+                comment = command[match.end() :].strip() or None
 
         is_scheduled: bool = False
         if tokens[0] == ">>>":
@@ -736,6 +744,7 @@ class CommandParser:
                 is_scheduled=is_scheduled,
                 path=self.path,
                 line_number=line_number,
+                comment=comment,
             )
         except ChronicleError as error:
             if not is_scheduled:
@@ -748,3 +757,45 @@ class CommandParser:
     def parse_commands(self, commands: list[str]) -> None:
         for command in commands:
             self.parse_command(command)
+
+
+def load_file(timeline: Timeline, path: Path) -> None:
+    """Load Chronicle (`.chr`) or vCard (`.vcf`) file into the timeline.
+
+    Lines with unknown event types or references to unknown objects are
+    skipped with a warning.
+    """
+    from chronicle.errors import (
+        ChronicleObjectNotFoundError,
+    )
+
+    if path.suffix == ".vcf":
+        from chronicle.harvest.vcf import VcfImporter
+
+        VcfImporter(path).import_data(timeline)
+        return
+
+    if path.suffix != ".chr":
+        message: str = f"Unknown format of file `{path}`."
+        raise ChronicleValueError(message)
+
+    logger.info("Importing data from `%s`.", path)
+    parser: CommandParser = CommandParser(timeline, path)
+    unknown_types: list[ChronicleUnknownTypeError] = []
+    with path.open(encoding="utf-8") as input_file:
+        for line_number, line in enumerate(input_file):
+            try:
+                parser.parse_command(line[:-1].strip(), line_number)
+            except ChronicleUnknownTypeError as error:
+                unknown_types.append(error)
+            except ChronicleObjectNotFoundError as error:
+                logger.warning(
+                    "Skipping line %d: %s", line_number + 1, error.object_id
+                )
+    if unknown_types:
+        logger.warning(
+            "%d unknown types in file `%s`: %s.",
+            len(unknown_types),
+            path,
+            ", ".join({f"`{error.type_}`" for error in unknown_types}),
+        )

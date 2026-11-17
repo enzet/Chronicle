@@ -157,10 +157,26 @@ class WarmUpEvent(SportEvent):
 class StretchEvent(SportEvent):
     """Event representing stretching."""
 
+    description: str | None = None
+    """Name of the stretching exercise."""
+
+    sets: list[int] | None = None
+    """The number of repetitions of each set."""
+
+    arguments: ClassVar[Arguments] = (
+        SportEvent.arguments.replace(["stretch"], "stretch")
+        .add(Argument("description"), is_main=True)
+        .add_class_argument("sets", Integers)
+    )
+
 
 @dataclass
 class CyclingEvent(SportEvent):
     """Event representing cycling."""
+
+    arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
+        ["cycling"], "cycling"
+    )
 
 
 @dataclass
@@ -173,23 +189,6 @@ class KickScooterEvent(SportEvent):
     arguments: ClassVar[Arguments] = Arguments(
         ["kick_scooter"], "kick_scooter"
     ).add(Argument("service", prefix="using"))
-
-
-@dataclass
-class HighPlankEvent(SportEvent):
-    """Event representing high plank."""
-
-    muscle_groups: ClassVar[dict[str, float]] = {
-        "core/abs": 0.35,
-        "core/stabilizers": 0.25,
-        "chest/mid": 0.15,
-        "arms/triceps": 0.15,
-        "shoulders/front": 0.1,
-    }
-
-    arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
-        ["high_plank"], "high_plank"
-    )
 
 
 @dataclass
@@ -466,6 +465,22 @@ class SidePlankEvent(
     kcal_per_second=0.05,
 ):
     """Event representing side plank."""
+
+
+@dataclass
+class HighPlankEvent(
+    TimeExerciseEvent,
+    command="high_plank",
+    muscle_groups={
+        "core/abs": 0.35,
+        "core/stabilizers": 0.25,
+        "chest/mid": 0.15,
+        "arms/triceps": 0.15,
+        "shoulders/front": 0.1,
+    },
+    kcal_per_second=0.07,
+):
+    """Event representing high plank."""
 
 
 @dataclass
@@ -1483,3 +1498,44 @@ class WideGripPulldownEvent(
     kcal_per_kg_rep=0.061,  # ROM ~0.5 m
 ):
     """Event representing wide-grip lat pulldowns."""
+
+
+# Exercises from old records. Some of them are not precisely defined, so they
+# have no muscle groups and energy estimations.
+
+
+@dataclass
+class DumbbellBendEvent(ExerciseEvent, command="dumbbell_bend"):
+    """Event representing an unspecified dumbbell bending exercise."""
+
+
+@dataclass
+class DumbbellUpEvent(ExerciseEvent, command="dumbbell_up"):
+    """Event representing an unspecified dumbbell lifting exercise."""
+
+
+@dataclass
+class LungesEvent(
+    ExerciseEvent,
+    command="lunges",
+    muscle_groups={"legs/quads": 0.6, "legs/glutes": 0.4},
+):
+    """Event representing lunges."""
+
+
+@dataclass
+class MountainClimbersEvent(
+    ExerciseEvent,
+    command="mountain_climbers",
+    muscle_groups={"core/abs": 0.5, "legs/quads": 0.3, "shoulders/front": 0.2},
+):
+    """Event representing mountain climbers."""
+
+
+@dataclass
+class StarJumpsEvent(
+    ExerciseEvent,
+    command="star_jumps",
+    muscle_groups={"legs/quads": 0.4, "calves": 0.3, "legs/glutes": 0.3},
+):
+    """Event representing star jumps."""
