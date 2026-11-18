@@ -533,7 +533,11 @@ class HighKneeEvent(
 class SquatsEvent(
     ExerciseEvent,
     command="squats",
-    muscle_groups={"legs/quads": 0.6, "legs/glutes": 0.4},
+    muscle_groups={
+        "legs/quads": 0.4,
+        "legs/glutes": 0.4,
+        "legs/adductors": 0.2,
+    },
     kcal_per_kg_rep=0.061,  # ROM ~0.5 m
 ):
     """Event representing squats."""
@@ -1055,25 +1059,55 @@ class ReverseFlyesEvent(
 
 
 @dataclass
-class HipAdductionEvent(
+class HipAdductionMachineEvent(
     ExerciseEvent,
-    command="hip_adduction",
+    command="hip_adduction_machine",
     muscle_groups={"legs/adductors": 1.0},
     equipment={"hip_adductor_machine"},
     kcal_per_kg_rep=0.037,  # ROM ~0.3 m
 ):
-    """Event representing hip adduction machine exercise."""
+    """Event representing hip adduction on a machine."""
 
 
 @dataclass
-class HipAbductionEvent(
+class HipAbductionMachineEvent(
     ExerciseEvent,
-    command="hip_abduction",
+    command="hip_abduction_machine",
     muscle_groups={"legs/glutes": 1.0},
     equipment={"hip_abductor_machine"},
     kcal_per_kg_rep=0.037,  # ROM ~0.3 m
 ):
-    """Event representing hip abduction machine exercise."""
+    """Event representing hip abduction on a machine."""
+
+
+@dataclass
+class SideLyingHipAdductionEvent(
+    ExerciseEvent,
+    command="side_lying_hip_adduction",
+    muscle_groups={"legs/adductors": 1.0},
+    kcal_per_kg_rep=0.025,  # Leg center of mass rises ~0.2 m.
+):
+    """Event representing side-lying hip adduction on the floor.
+
+    Lying on the side, the bottom leg is lifted up.
+    """
+
+    bodyweight_fraction: ClassVar[float | None] = 0.17
+
+
+@dataclass
+class SideLyingHipAbductionEvent(
+    ExerciseEvent,
+    command="side_lying_hip_abduction",
+    muscle_groups={"legs/glutes": 1.0},
+    kcal_per_kg_rep=0.025,  # Leg center of mass rises ~0.2 m.
+):
+    """Event representing side-lying hip abduction (leg raise) on the floor.
+
+    Lying on the side, the top leg is lifted up. Targets gluteus medius.
+    """
+
+    bodyweight_fraction: ClassVar[float | None] = 0.17
 
 
 @dataclass
@@ -1171,8 +1205,9 @@ class BarbellBackSquatEvent(
     ExerciseEvent,
     command="barbell_back_squat",
     muscle_groups={
-        "legs/quads": 0.55,
+        "legs/quads": 0.4,
         "legs/glutes": 0.3,
+        "legs/adductors": 0.15,
         "core/extension": 0.15,
     },
     equipment={"barbell", "squat_rack"},
@@ -1549,7 +1584,11 @@ class DumbbellUpEvent(ExerciseEvent, command="dumbbell_up"):
 class LungesEvent(
     ExerciseEvent,
     command="lunges",
-    muscle_groups={"legs/quads": 0.6, "legs/glutes": 0.4},
+    muscle_groups={
+        "legs/quads": 0.45,
+        "legs/glutes": 0.4,
+        "legs/adductors": 0.15,
+    },
 ):
     """Event representing lunges."""
 

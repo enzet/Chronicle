@@ -13,8 +13,8 @@ def test_major_time_is_accumulated() -> None:
     parser.parse_commands(
         [
             "2026-10-28",
-            "10:00/12:00 do find an apartment !major",
-            "13:00/14:00 do clean the room",
+            '10:00/12:00 do "find an apartment" !major',
+            '13:00/14:00 do "clean the room"',
             "15:00/15:30 program !major,fun",
         ]
     )

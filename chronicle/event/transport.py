@@ -112,7 +112,7 @@ class KickScooterEvent(TransportEvent):
     color: ClassVar[str] = "#008888"
     arguments: ClassVar[Arguments] = (
         TransportEvent.arguments.replace(["kick_scooter"], "kick_scooter")
-        .add_class_argument("service", Service)
+        .add_object_argument("service", Service, prefix="using")
         .add_class_argument("cost", Cost)
     )
 

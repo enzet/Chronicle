@@ -32,6 +32,7 @@ from chronicle.time import (
     Time,
     humanize_delta,
 )
+from chronicle.tokens import join_tokens, tokenize
 from chronicle.util import empty_filter
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -46,8 +47,6 @@ __email__ = "me@enzet.ru"
 DATE_PATTERN: Pattern = re_compile(
     r"(\d\d\d\d-\d\d-\d\d)( (Mo|Tu|We|Th|Fr|Sa|Su))?"
 )
-COMMENT_PATTERN: Pattern = re_compile(r"(?:^| )--(?: |$)")
-"""Start of a comment: `--` as a separate word."""
 
 
 def type_to_class(type_id: str, ending: str) -> type[Event] | None:
@@ -666,16 +665,12 @@ class CommandParser:
             # Skip comments.
             return
 
-        tokens: list[str] = [x for x in command.split(" ") if x]
-
-        comment: str | None = None
-        if "--" in tokens:
-            # Remove comment, it is stored in the event.
-            tokens = tokens[: tokens.index("--")]
-            if not tokens:
-                return
-            if match := COMMENT_PATTERN.search(command):
-                comment = command[match.end() :].strip() or None
+        # The comment is stored in the event.
+        tokens: list[str]
+        comment: str | None
+        tokens, comment = tokenize(command)
+        if not tokens:
+            return
 
         is_scheduled: bool = False
         if tokens[0] == ">>>":
@@ -687,7 +682,7 @@ class CommandParser:
 
         if tokens[0] == "alias" and len(tokens) >= 4 and tokens[2] == "=":  # noqa: PLR2004
             # Store alias definition: alias <name> = <expansion>
-            self.aliases[tokens[1]] = " ".join(tokens[3:])
+            self.aliases[tokens[1]] = join_tokens(tokens[3:])
             return
 
         # Expand alias usage: any :name token is replaced by its alias body.
@@ -695,11 +690,11 @@ class CommandParser:
             expanded: list[str] = []
             for token in tokens:
                 if token.startswith(":") and token[1:] in self.aliases:
-                    expanded.extend(self.aliases[token[1:]].split())
+                    expanded.extend(tokenize(self.aliases[token[1:]])[0])
                 else:
                     expanded.append(token)
             tokens = expanded
-            command = " ".join(tokens)
+            command = join_tokens(tokens)
 
         if len(tokens) >= 3 and tokens[2] == "=":  # noqa: PLR2004
             # Parse object.

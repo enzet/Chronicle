@@ -12,6 +12,7 @@ from chronicle.errors import (
     ChronicleAmbiguousArgumentError,
     ChronicleArgumentError,
 )
+from chronicle.tokens import Quoted, is_plain_token, join_tokens, quote
 
 if TYPE_CHECKING:
     import re
@@ -136,106 +137,121 @@ class Arguments:
         self.class_argument_names: list[str] = []
 
     def parse(self, tokens: list[str], objects: Objects) -> dict[str, Any]:
-        """Parse arguments from command."""
+        """Parse arguments from command tokens.
 
+        Every argument value is exactly one token: a token matching an
+        argument pattern, a token following an argument prefix, or a token
+        for the main argument.  Values with spaces should be quoted, e.g.
+        `watch "Back to the Future" .en`.  Quoted tokens are never treated as
+        prefixes or matched against patterns.
+        """
         # Event may have no arguments.
         if not self.arguments:
             return {}
 
-        # TODO(enzet): rewrite, there should be no more than one main argument
-        # without patterns. We should check it here.
-        main: Argument | None
-        if self.main_argument:
-            main = self.main_argument
-        else:
-            main = self.arguments[0] if not self.arguments[0].patterns else None
-
-        result: dict[str, str] = {}
-
-        current_key: str | None = main.key if main else None
-        current_loader: Callable[[Any, Objects], Any] | None = (
-            main.loader if main else None
-        )
-        current_value: str = ""
-
-        def load_current() -> None:
-            """Load current argument."""
-            if not current_loader:
-                message = f"No loader for argument `{current_key}`."
-                raise ChronicleArgumentError(message)
-            if not current_key:
-                message = "No key for argument."
-                raise ChronicleArgumentError(message)
-            result[current_key] = current_loader(current_value, objects)
+        main: Argument | None = self.get_main_argument()
+        result: dict[str, Any] = {}
+        prefixed: Argument | None = None
+        message: str
 
         for token in tokens:
-            detected: Argument | None = None
-            message: str
+            if prefixed:
+                result[prefixed.key] = self._load_prefixed(
+                    prefixed, str(token), objects
+                )
+                prefixed = None
+                continue
 
-            for argument in self.arguments:
-                if token == argument.prefix:
-                    if detected:
-                        message = (
-                            "Token `{token}` is ambiguous, possible arguments: "
-                            f"`{detected.key}`, `{argument.key}`."
-                        )
-                        raise ChronicleAmbiguousArgumentError(message)
-                    if current_value:
-                        if not current_key:
-                            message = (
-                                f"No argument key for value `{current_value}` "
-                                f"for tokens `{tokens}`."
-                            )
-                            raise ChronicleArgumentError(message)
-                        load_current()
-                        current_value = ""
-                    current_key = argument.key
-                    current_loader = argument.loader
-                    detected = argument
-
-                if not argument.patterns:
+            if not isinstance(token, Quoted):
+                detected: Argument | None = self._detect(token, result, objects)
+                if detected and detected.prefix == token:
+                    prefixed = detected
+                    continue
+                if detected:
                     continue
 
-                for i, pattern in enumerate(argument.patterns):
-                    if not (matcher := pattern.fullmatch(token)):
-                        continue
-                    if current_value:
-                        if not current_key:
-                            message = (
-                                f"No argument key for value `{current_value}` "
-                                f"for tokens `{tokens}`."
-                            )
-                            raise ChronicleArgumentError(message)
-                        load_current()
-                        current_key = None
-                        current_value = ""
-                    if detected:
-                        message = (
-                            f"Token `{token}` is ambiguous, possible "
-                            f"argument patterns: `{detected.key}`, "
-                            f"`{argument.key}`."
-                        )
-                        raise ChronicleAmbiguousArgumentError(message)
-                    if argument.extractors is not None:
-                        result[argument.key] = argument.extractors[i](
-                            matcher.group
-                        )
-                    elif argument.loader is not None:
-                        result[argument.key] = argument.loader(
-                            matcher.group(1), objects
-                        )
-                    else:
-                        message = f"No loader for argument `{argument.key}`."
-                        raise ChronicleArgumentError(message)
-                    detected = argument
+            if main and main.key not in result:
+                result[main.key] = self._load(main, str(token), objects)
+                continue
 
-            if not detected:
-                current_value += (" " if current_value else "") + token
+            message = (
+                f"Unexpected token `{token}` in `{join_tokens(tokens)}`, "
+                "values with spaces should be quoted."
+            )
+            raise ChronicleArgumentError(message)
 
-        if current_value and current_key:
-            load_current()
+        if prefixed:
+            message = f"No value after prefix `{prefixed.prefix}`."
+            raise ChronicleArgumentError(message)
 
         return result
+
+    def _detect(
+        self, token: str, result: dict[str, Any], objects: Objects
+    ) -> Argument | None:
+        """Find argument with the token as prefix or matching pattern.
+
+        Values of arguments matched by patterns are stored to the result.
+        """
+        detected: Argument | None = None
+        message: str
+
+        for argument in self.arguments:
+            if token == argument.prefix:
+                if detected:
+                    message = (
+                        f"Token `{token}` is ambiguous, possible arguments: "
+                        f"`{detected.key}`, `{argument.key}`."
+                    )
+                    raise ChronicleAmbiguousArgumentError(message)
+                detected = argument
+                continue
+
+            for i, pattern in enumerate(argument.patterns or []):
+                if not (matcher := pattern.fullmatch(token)):
+                    continue
+                if detected:
+                    message = (
+                        f"Token `{token}` is ambiguous, possible argument "
+                        f"patterns: `{detected.key}`, `{argument.key}`."
+                    )
+                    raise ChronicleAmbiguousArgumentError(message)
+                if argument.extractors is not None:
+                    result[argument.key] = argument.extractors[i](matcher.group)
+                elif argument.loader is not None:
+                    result[argument.key] = argument.loader(
+                        matcher.group(1), objects
+                    )
+                else:
+                    message = f"No loader for argument `{argument.key}`."
+                    raise ChronicleArgumentError(message)
+                detected = argument
+
+        return detected
+
+    @classmethod
+    def _load_prefixed(
+        cls, argument: Argument, value: str, objects: Objects
+    ) -> Any:
+        """Load value following the argument prefix.
+
+        If the value matches a pattern of the argument, its extractor is used.
+        """
+        for i, pattern in enumerate(argument.patterns or []):
+            if matcher := pattern.fullmatch(value):
+                if argument.extractors is not None:
+                    return argument.extractors[i](matcher.group)
+                return cls._load(argument, matcher.group(1), objects)
+        return cls._load(argument, value, objects)
+
+    @staticmethod
+    def _load(argument: Argument, value: str, objects: Objects) -> Any:
+        """Load argument value from its token."""
+
+        if not argument.loader:
+            message: str = f"No loader for argument `{argument.key}`."
+            raise ChronicleArgumentError(message)
+        return argument.loader(value, objects)
 
     def add(
         self,
@@ -453,17 +469,35 @@ class Arguments:
                 continue
             if not string:
                 continue
-            if (
-                argument.prefix
-                and not string.startswith(argument.prefix + " ")
-                and not any(
-                    pattern.fullmatch(string)
-                    for pattern in argument.patterns or []
-                )
+            if any(
+                pattern.fullmatch(string) for pattern in argument.patterns or []
             ):
-                string = f"{argument.prefix} {string}"
-            parts.append(string)
+                parts.append(string)
+                continue
+            if argument.prefix:
+                string = string.removeprefix(argument.prefix + " ")
+                parts.append(f"{argument.prefix} {self._to_token(string)}")
+            else:
+                parts.append(self._to_token(string, is_free=True))
         return parts
+
+    def _to_token(self, value: str, *, is_free: bool = False) -> str:
+        """Quote value if it would not be read back as exactly one token.
+
+        :param is_free: value is not preceded by a prefix, so it should also
+            not look like a prefix or a pattern of another argument
+        """
+        if not is_plain_token(value):
+            return quote(value)
+        if is_free and any(
+            value == argument.prefix
+            or any(
+                pattern.fullmatch(value) for pattern in argument.patterns or []
+            )
+            for argument in self.arguments
+        ):
+            return quote(value)
+        return value
 
     def to_object_command(self, value: Any) -> str:
         """Convert entity with arguments to normalized command."""

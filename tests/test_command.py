@@ -38,7 +38,12 @@ from chronicle.objects.core import (
 )
 from chronicle.time import Context, Timedelta
 from chronicle.timeline import CommandParser, Timeline
-from chronicle.value import Interval, Language, ProgrammingLanguage
+from chronicle.value import (
+    Interval,
+    Language,
+    ProgrammingLanguage,
+    Subject,
+)
 
 if TYPE_CHECKING:
     from chronicle.summary.core import Summary
@@ -60,7 +65,7 @@ def test_listen_podcast() -> None:
     """Test listening podcast command."""
 
     timeline: Timeline = parse(
-        "2022-01-01T13:00:00/2022-01-01T14:00:00 podcast Inner French e5"
+        '2022-01-01T13:00:00/2022-01-01T14:00:00 podcast "Inner French" e5'
         " 10:00/20:00"
     )
     events: list[Event] = timeline.events
@@ -94,7 +99,7 @@ def test_listen_music() -> None:
 
     timeline: Timeline = parse(
         "2022-01-01T13:00:00/2022-01-01T14:00:00 song"
-        " Strawberry Fields Forever by The Beatles on Magic Mystery Tour"
+        ' "Strawberry Fields Forever" by "The Beatles" on "Magic Mystery Tour"'
     )
     events: list[Event] = timeline.events
 
@@ -264,7 +269,7 @@ def test_object_book() -> None:
     """Test book definition."""
 
     timeline: Timeline = parse(
-        "book @ni_eve = Ni d’Ève ni d’Adame .fr 186p Q1996380 /fiction"
+        'book @ni_eve = "Ni d’Ève ni d’Adame" .fr 186p Q1996380 /fiction'
     )
     objects: dict[str, Object] = timeline.objects.objects
 
@@ -274,6 +279,7 @@ def test_object_book() -> None:
     assert objects["ni_eve"].volume == 186  # noqa: PLR2004
     assert objects["ni_eve"].language == Language("fr")
     assert objects["ni_eve"].wikidata_id == 1996380  # noqa: PLR2004
+    assert objects["ni_eve"].subject == Subject(["fiction"])
 
 
 def test_event_clean() -> None:
@@ -282,7 +288,7 @@ def test_event_clean() -> None:
     timeline: Timeline = parse(
         """
         2000-01-01
-        glasses @ray_ban = Ray-Ban Glasses
+        glasses @ray_ban = \"Ray-Ban Glasses\"
         23:00 clean @ray_ban !every_day
         """
     )
@@ -372,7 +378,7 @@ def test_podcast_by_reference() -> None:
 
     timeline: Timeline = parse(
         """
-        podcast podcast_es = My Podcast .es
+        podcast podcast_es = \"My Podcast\" .es
         2000-01-01
         podcast @podcast_es e74 07:30
         """
@@ -630,7 +636,7 @@ def test_backup_event() -> None:
 
     timeline: Timeline = parse(
         """
-        phone @iphone = iPhone 14
+        phone @iphone = \"iPhone 14\"
         2000-01-01
         [ ] backup @iphone !every_30_days
         """

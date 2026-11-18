@@ -872,6 +872,9 @@ class Book(Object):
     year: int | None = None
     """Year of the first publication of the book (not its translation)."""
 
+    subject: Subject | None = None
+    """Categorised subject, e.g. `/fiction`."""
+
     def __post_init__(self) -> None:
         assert self.volume is None or isinstance(self.volume, float)
 
@@ -908,6 +911,7 @@ class Book(Object):
         )
         .add_class_argument("language", Language)
         .add_class_argument("wikidata_id", WikidataId)
+        .add_class_argument("subject", Subject)
     )
 
 

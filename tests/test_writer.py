@@ -31,7 +31,7 @@ DECLARATIONS: list[str] = [
 
 COMMANDS: list[str] = [
     "watch @x .en _ru s2 using @netflix e5 00:00/45:00 place: @home",
-    "watch Love at First Sight .en",
+    'watch "Love at First Sight" .en',
     "watch @x episode: Pilot tt0103064 year: 1991",
     "podcast @p e3 using @podcasts x1.5",
     "audiobook @a 10/20% using @s x1.25 part: 3",
@@ -41,7 +41,7 @@ COMMANDS: list[str] = [
     "call to Alice camera using @telegram",
     "pay for rent 1540amd",
     "chin_ups 5,5,4",
-    "clean body, head !morning",
+    'clean "body, head" !morning',
     "walk 2400m 05:13/km 79kcal",
     "high_plank 0:31",
     "swim 25:00 1000m",
@@ -51,7 +51,7 @@ COMMANDS: list[str] = [
     "temperature 36.6C",
     "heart_rate 66bpm",
     "discuss plans with Alice",
-    "stretch bird dogs 15",
+    'stretch "bird dogs" 15',
     "metro @a/@b transit",
     "train 106 @a/@b c3 s52",
     "weight 54.3kg",

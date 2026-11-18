@@ -13,13 +13,13 @@ __email__ = "me@enzet.ru"
 
 OBJECTS: str = """
 country @am = Armenia
-country @ae = United Arab Emirates
+country @ae = "United Arab Emirates"
 country @qa = Qatar
 country @th = Thailand
-country @uk = United Kingdom
+country @uk = "United Kingdom"
 city @yerevan = Yerevan in @am
 city @dubai = Dubai in @ae
-city @abu_dhabi = Abu Dhabi in @ae
+city @abu_dhabi = "Abu Dhabi" in @ae
 city @doha = Doha in @qa
 city @bangkok = Bangkok in @th
 airport @evn = @yerevan

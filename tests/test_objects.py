@@ -416,7 +416,7 @@ def test_airport_parse() -> None:
 
 def test_clothes_parse_with_size() -> None:
     """Parsing a clothes declaration captures size."""
-    timeline = parse("clothes @shirt = My Shirt M")
+    timeline = parse('clothes @shirt = "My Shirt" M')
     objects = timeline.objects.objects
     assert isinstance(objects["shirt"], Clothes)
     assert objects["shirt"].name == "My Shirt"
@@ -425,7 +425,7 @@ def test_clothes_parse_with_size() -> None:
 
 def test_clothes_parse_with_art() -> None:
     """Parsing a clothes declaration captures article number."""
-    timeline = parse("coat @coat1 = Winter Coat art: ABC123")
+    timeline = parse('coat @coat1 = "Winter Coat" art: ABC123')
     objects = timeline.objects.objects
     assert isinstance(objects["coat1"], Coat)
     assert objects["coat1"].art == "ABC123"
@@ -433,7 +433,7 @@ def test_clothes_parse_with_art() -> None:
 
 def test_shoes_parse() -> None:
     """Parsing a shoes declaration registers a Shoes object."""
-    timeline = parse("shoes @nikes = Nike Air L")
+    timeline = parse('shoes @nikes = "Nike Air" L')
     objects = timeline.objects.objects
     assert isinstance(objects["nikes"], Shoes)
     assert objects["nikes"].size == "L"
