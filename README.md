@@ -263,6 +263,33 @@ event and object type appended.
 | Comments | `-- ...` |
 | Task markers | `[ ]`, `[x]` |
 
+## VS Code Syntax Highlighting
+
+The `syntax/vscode` directory contains a VS Code extension that adds the
+`chronicle` language for `.chr` files. Its TextMate grammar
+`syntax/vscode/syntaxes/chronicle.tmLanguage.json` is generated from the same
+event and object classes as the Vim syntax file, and is rewritten every time
+`chronicle` runs.
+
+### Setup
+
+1. Run `chronicle` once to generate the grammar.
+
+2. Link the extension into the VS Code extensions directory:
+
+   ```shell
+   ln -s "$(pwd)/syntax/vscode" ~/.vscode/extensions/enzet.chronicle-0.1.0
+   ```
+
+3. Restart VS Code. Because the extension is a link, run
+   “Developer: Reload Window” after `chronicle` regenerates the grammar to pick
+   up new event and object types.
+
+Besides the elements listed for Vim, the grammar highlights quoted strings,
+object declarations (`book @dune = ...`), prefix words with their values
+(`using @netflix`), planned events (`>>>`), and aliases (`alias`, `:name`).
+`Cmd+/` toggles `--` comments.
+
 ## Neovim Integration
 
 Chronicle provides a Lua script (`scripts/chronicle.lua`) for Neovim to help

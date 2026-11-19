@@ -12,4 +12,5 @@ doc/
 output/
 research/
 syntax/chronicle.vim
+syntax/vscode/syntaxes/
 work/

@@ -38,6 +38,8 @@ def test_delta_patterns() -> None:
     assert DELTA_PATTERN.match("1:23:45")
     assert DELTA_PATTERN.match("01:23:45")
     assert DELTA_PATTERN.match("101:23:45")
+    # Minutes over 99 are ambiguous: `3:00:00` should be used, not `180:00`.
+    assert not DELTA_PATTERN.fullmatch("180:00")
 
 
 def test_interval_patterns() -> None:

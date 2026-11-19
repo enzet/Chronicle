@@ -1,6 +1,7 @@
 """Chronicle entry point."""
 
 import argparse
+import json
 import logging
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ from chronicle.harvest.duolingo import DuolingoImportManager
 from chronicle.harvest.git import GitImportManager
 from chronicle.harvest.memrise import MemriseImportManager
 from chronicle.harvest.wikimedia import WikimediaImportManager
+from chronicle.textmate import get_textmate_grammar
 from chronicle.timeline import Timeline, load_file
 from chronicle.view.objects import ObjectsHtmlViewer
 
@@ -252,6 +254,21 @@ def main() -> None:
     if vim_syntax_path.parent.exists():
         with vim_syntax_path.open("w") as output_file:
             write_syntax(output_file)
+
+    textmate_grammar_path: Path = (
+        repo_syntax_dir / "vscode" / "syntaxes" / "chronicle.tmLanguage.json"
+    )
+    textmate_grammar_path.parent.mkdir(parents=True, exist_ok=True)
+    with textmate_grammar_path.open("w") as output_file:
+        json.dump(
+            get_textmate_grammar(
+                timeline.prefix_to_class, timeline.objects.prefix_to_class
+            ),
+            output_file,
+            indent=4,
+            ensure_ascii=False,
+        )
+        output_file.write("\n")
 
     if arguments.input:
         for file_name in arguments.input:
