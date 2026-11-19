@@ -192,6 +192,15 @@ class CyclingEvent(SportEvent):
 
 
 @dataclass
+class PingPongEvent(SportEvent):
+    """Event representing playing ping-pong (table tennis)."""
+
+    arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
+        ["ping_pong"], "ping_pong"
+    )
+
+
+@dataclass
 class KickScooterEvent(SportEvent):
     """Event representing using a kick scooter."""
 

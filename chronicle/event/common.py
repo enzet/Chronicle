@@ -92,11 +92,15 @@ class DoEvent(Event):
     """Description of what was done."""
 
     place: Place | None = None
-    """Venue where the show took place."""
+    """Venue where the activity took place."""
+
+    duration: Timedelta | None = None
+    """Time spent on the activity."""
 
     arguments: ClassVar[Arguments] = (
         Arguments(["do"], "do")
         .add(Argument("description"))
+        .add_class_argument("duration", Timedelta)
         .add_class_argument("tags", Tags)
         .add_object_argument("place", Place)
     )
@@ -554,6 +558,18 @@ class PlayEvent(Event):
 
 
 @dataclass
+class ChessEvent(Event):
+    """Event representing playing chess."""
+
+    service: Service | None = None
+    """Service used to play, e.g. Duolingo."""
+
+    arguments: ClassVar[Arguments] = Arguments(
+        ["chess"], "chess"
+    ).add_object_argument("service", Service, prefix="using")
+
+
+@dataclass
 class SpeakEvent(Event):
     """Event representing speaking in a language."""
 
@@ -566,11 +582,15 @@ class SpeakEvent(Event):
     place: Place | None = None
     """Place where the speaking happened, e.g. a language club."""
 
+    service: Service | None = None
+    """Service used to speak, e.g. ChatGPT."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["speak"], "speak")
         .add_class_argument("language", Language)
         .add_class_argument("duration", Timedelta)
         .add_object_argument("place", Place)
+        .add_object_argument("service", Service)
     )
 
     @override
