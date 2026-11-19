@@ -1,0 +1,36 @@
+{
+    "name": "chronicle",
+    "displayName": "Chronicle",
+    "description": "Syntax highlighting for Chronicle timeline files.",
+    "version": "0.1.0",
+    "publisher": "enzet",
+    "license": "MIT",
+    "engines": {
+        "vscode": "^1.60.0"
+    },
+    "categories": [
+        "Programming Languages"
+    ],
+    "contributes": {
+        "languages": [
+            {
+                "id": "chronicle",
+                "aliases": [
+                    "Chronicle",
+                    "chronicle"
+                ],
+                "extensions": [
+                    ".chr"
+                ],
+                "configuration": "./language-configuration.json"
+            }
+        ],
+        "grammars": [
+            {
+                "language": "chronicle",
+                "scopeName": "source.chronicle",
+                "path": "./syntaxes/chronicle.tmLanguage.json"
+            }
+        ]
+    }
+}
