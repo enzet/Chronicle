@@ -44,6 +44,7 @@ from chronicle.value import (
     Interval,
     Language,
     ProgrammingLanguage,
+    Recurrence,
     Subject,
 )
 
@@ -290,7 +291,7 @@ def test_event_clean() -> None:
         """
         2000-01-01
         glasses @ray_ban = \"Ray-Ban Glasses\"
-        23:00 clean @ray_ban !every_day
+        23:00 clean @ray_ban every: 1d
         """
     )
     events: list[Event] = timeline.events
@@ -639,7 +640,7 @@ def test_backup_event() -> None:
         """
         phone @iphone = \"iPhone 14\"
         2000-01-01
-        [ ] backup @iphone !every_30_days
+        [ ] backup @iphone every: 30d
         """
     )
     events: list[Event] = timeline.events
@@ -649,7 +650,8 @@ def test_backup_event() -> None:
     event: Event = events[0]
     assert isinstance(event, BackupEvent)
     assert event.is_task
-    assert event.tags == {"every_30_days"}
+    assert event.recurrence == Recurrence("30d")
+    assert not event.tags
     assert isinstance(objects["iphone"], Phone)
     assert objects["iphone"].name == "iPhone 14"
     assert event.device == objects["iphone"]
@@ -717,3 +719,37 @@ def test_watch_old_subtitles_are_rejected() -> None:
     """Subtitles are written as `subs: <code>`, not as `_<code>`."""
     with pytest.raises(ChronicleError):
         parse("2000-01-01\nwatch Elite .es _es")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "watch Elite every: Mo,Fr",
+        "clean face every: workday -- morning",
+        "backup @x every: 13th",
+        "learn ~language/de using @duolingo 15:00 every: 1d",
+    ],
+)
+def test_recurrence_round_trip(command: str) -> None:
+    """Any event may have recurrence, it is written back."""
+    declarations: str = "device @x = X\nservice @duolingo = Duolingo"
+    timeline: Timeline = parse(f"{declarations}\n2000-01-01\n[ ] {command}")
+    assert timeline.events[0].recurrence is not None
+    assert timeline.events[0].to_command() == command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "clean face !every_day",
+        "clean face every: day",
+        "clean face every: 21th",
+        "clean face every: Mo,Mo",
+        "clean face every: 1d every: 2d",
+        "clean face every:",
+    ],
+)
+def test_wrong_recurrence(command: str) -> None:
+    """Old recurrence tags and malformed recurrence are rejected."""
+    with pytest.raises(ChronicleError):
+        parse(f"2000-01-01\n{command}")

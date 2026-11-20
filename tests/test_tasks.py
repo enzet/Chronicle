@@ -8,7 +8,7 @@ from chronicle.view.dashboard import today_tasks
 COMMANDS: list[str] = [
     "place @bistro = Bistro",
     "2026-10-28",
-    "[ ] clean face !every_day",
+    "[ ] clean face every: 1d",
     ">>> 18:20/19:00 walk",
     ">>> 19:00/22:00 speak .fr at @bistro",
     ">>> some rough note",

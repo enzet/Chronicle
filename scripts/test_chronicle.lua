@@ -203,7 +203,7 @@ function TestChronicle:test_finish_recurring_task_moves_before_unfinished()
         "2024-01-01",
         "",
         "[ ]             other",
-        "[ ] 12:33/ program @chronicle !every_day",
+        "[ ] 12:33/ program @chronicle every: 1d",
     }
     set_cursor(4)
     chronicle.finish()
@@ -211,12 +211,12 @@ function TestChronicle:test_finish_recurring_task_moves_before_unfinished()
         {
             "2024-01-01",
             "",
-            "[x] 12:33/12:34 program @chronicle !every_day",
+            "[x] 12:33/12:34 program @chronicle every: 1d",
             "[ ]             other",
             "",
             "2024-01-02",
             "",
-            "[ ]             program @chronicle !every_day",
+            "[ ]             program @chronicle every: 1d",
         },
         mock_vim.buffer
     )
@@ -226,7 +226,7 @@ function TestChronicle:test_finish_recurring_task()
     mock_vim.buffer = {
         "2024-01-01",
         "",
-        "[ ] 12:33/ program @chronicle !every_day",
+        "[ ] 12:33/ program @chronicle every: 1d",
     }
     set_cursor(3)
 
@@ -236,11 +236,11 @@ function TestChronicle:test_finish_recurring_task()
         {
             "2024-01-01",
             "",
-            "[x] 12:33/12:34 program @chronicle !every_day",
+            "[x] 12:33/12:34 program @chronicle every: 1d",
             "",
             "2024-01-02",
             "",
-            "[ ]             program @chronicle !every_day",
+            "[ ]             program @chronicle every: 1d",
         },
         mock_vim.buffer
     )
@@ -250,7 +250,7 @@ function TestChronicle:test_finish_recurring_task_with_future_date()
     mock_vim.buffer = {
         "2024-01-01",
         "",
-        "[ ] 12:33/ program @chronicle !every_day",
+        "[ ] 12:33/ program @chronicle every: 1d",
         "",
         "2024-01-03",
     }
@@ -262,11 +262,11 @@ function TestChronicle:test_finish_recurring_task_with_future_date()
         {
             "2024-01-01",
             "",
-            "[x] 12:33/12:34 program @chronicle !every_day",
+            "[x] 12:33/12:34 program @chronicle every: 1d",
             "",
             "2024-01-02",
             "",
-            "[ ]             program @chronicle !every_day",
+            "[ ]             program @chronicle every: 1d",
             "",
             "2024-01-03",
         },
@@ -278,7 +278,7 @@ function TestChronicle:test_finish_recurring_task_with_month_interval()
     mock_vim.buffer = {
         "2024-01-31",
         "",
-        "[ ] 12:33/ program @chronicle !every_month",
+        "[ ] 12:33/ program @chronicle every: 1m",
     }
     set_cursor(3)
 
@@ -288,11 +288,11 @@ function TestChronicle:test_finish_recurring_task_with_month_interval()
         {
             "2024-01-31",
             "",
-            "[x] 12:33/12:34 program @chronicle !every_month",
+            "[x] 12:33/12:34 program @chronicle every: 1m",
             "",
-            "2024-02-28",
+            "2024-02-29",
             "",
-            "[ ]             program @chronicle !every_month",
+            "[ ]             program @chronicle every: 1m",
         },
         mock_vim.buffer
     )
@@ -302,7 +302,7 @@ function TestChronicle:test_finish_recurring_task_with_year_interval()
     mock_vim.buffer = {
         "2024-01-01",
         "",
-        "[ ] 12:33/ program @chronicle !every_year",
+        "[ ] 12:33/ program @chronicle every: 1y",
     }
     set_cursor(3)
 
@@ -312,11 +312,11 @@ function TestChronicle:test_finish_recurring_task_with_year_interval()
         {
             "2024-01-01",
             "",
-            "[x] 12:33/12:34 program @chronicle !every_year",
+            "[x] 12:33/12:34 program @chronicle every: 1y",
             "",
             "2025-01-01",
             "",
-            "[ ]             program @chronicle !every_year",
+            "[ ]             program @chronicle every: 1y",
         },
         mock_vim.buffer
     )
@@ -377,7 +377,7 @@ function TestChronicle:test_tomorrow_existing_day()
     mock_vim.buffer = {
         "2025-01-01",
         "",
-        ">>>             Event !every_week",
+        ">>>             Event every: 1w",
         "",
         "2025-01-02",
         "",
@@ -392,7 +392,7 @@ function TestChronicle:test_tomorrow_existing_day()
         "2025-01-02",
         "",
         "[ ]             Task",
-        ">>>             Event !every_week",
+        ">>>             Event every: 1w",
     }, mock_vim.buffer)
 end
 
@@ -441,7 +441,7 @@ function TestChronicle:test_finish_multiline_recurring_task()
         "",
         "[ ]             other",
         "[ ] 12:33/ program @chronicle \\",
-        "    !every_day",
+        "    every: 1d",
     }
     set_cursor(5)
     chronicle.finish()
@@ -450,13 +450,13 @@ function TestChronicle:test_finish_multiline_recurring_task()
             "2024-01-01",
             "",
             "[x] 12:33/12:34 program @chronicle \\",
-            "    !every_day",
+            "    every: 1d",
             "[ ]             other",
             "",
             "2024-01-02",
             "",
             "[ ]             program @chronicle \\",
-            "    !every_day",
+            "    every: 1d",
         },
         mock_vim.buffer
     )
@@ -516,6 +516,74 @@ function TestChronicle:test_record_range()
     local lines = { "a \\", "b \\", "c", "d" }
     luaunit.assertEquals({ chronicle.get_record_range(lines, 2) }, { 1, 3 })
     luaunit.assertEquals({ chronicle.get_record_range(lines, 4) }, { 4, 4 })
+end
+
+-- Recurrence: `every: <code>`.
+
+local function next_occurrence(date, recurrence)
+    local time = chronicle.get_next_occurrence(date, recurrence)
+    return time and os.date("%Y-%m-%d", time)
+end
+
+function TestChronicle:test_next_occurrence_counts()
+    luaunit.assertEquals(next_occurrence("2024-12-30", "3d"), "2025-01-02")
+    luaunit.assertEquals(next_occurrence("2024-12-30", "2w"), "2025-01-13")
+    luaunit.assertEquals(next_occurrence("2024-11-15", "3m"), "2025-02-15")
+    luaunit.assertEquals(next_occurrence("2024-02-29", "1y"), "2025-02-28")
+    luaunit.assertEquals(next_occurrence("2024-02-29", "4y"), "2028-02-29")
+end
+
+function TestChronicle:test_next_occurrence_month_end()
+    -- Leap year: February has 29 days.
+    luaunit.assertEquals(next_occurrence("2024-01-31", "1m"), "2024-02-29")
+    luaunit.assertEquals(next_occurrence("2023-01-31", "1m"), "2023-02-28")
+    luaunit.assertEquals(next_occurrence("2024-08-31", "1m"), "2024-09-30")
+end
+
+function TestChronicle:test_next_occurrence_weekdays()
+    -- 2026-01-02 is Friday.
+    luaunit.assertEquals(next_occurrence("2026-01-02", "workday"), "2026-01-05")
+    luaunit.assertEquals(next_occurrence("2026-01-05", "workday"), "2026-01-06")
+    luaunit.assertEquals(next_occurrence("2026-01-02", "Fr"), "2026-01-09")
+    luaunit.assertEquals(next_occurrence("2026-01-05", "Mo,We,Fr"), "2026-01-07")
+    luaunit.assertEquals(next_occurrence("2026-01-02", "Su"), "2026-01-04")
+end
+
+function TestChronicle:test_next_occurrence_day_of_month()
+    luaunit.assertEquals(next_occurrence("2026-01-02", "13th"), "2026-01-13")
+    luaunit.assertEquals(next_occurrence("2026-01-13", "13th"), "2026-02-13")
+    luaunit.assertEquals(next_occurrence("2026-01-20", "1st"), "2026-02-01")
+    -- The last day of a shorter month.
+    luaunit.assertEquals(next_occurrence("2026-04-02", "31st"), "2026-04-30")
+    luaunit.assertEquals(next_occurrence("2026-02-28", "31st"), "2026-03-31")
+end
+
+function TestChronicle:test_next_occurrence_unknown()
+    luaunit.assertNil(chronicle.get_next_occurrence("2026-01-02", "day"))
+    luaunit.assertNil(chronicle.get_next_occurrence("2026-01-02", "Xx"))
+    luaunit.assertNil(chronicle.get_next_occurrence("2026-01-02", "13xx"))
+end
+
+function TestChronicle:test_finish_task_every_workday()
+    mock_vim.buffer = {
+        "2026-01-02",
+        "",
+        "[ ] report every: workday",
+    }
+    set_cursor(3)
+    chronicle.finish()
+    compare(
+        {
+            "2026-01-02",
+            "",
+            "[x]             report every: workday",
+            "",
+            "2026-01-05",
+            "",
+            "[ ]             report every: workday",
+        },
+        mock_vim.buffer
+    )
 end
 
 luaunit.LuaUnit.verbosity = 2  -- Add verbosity for better output

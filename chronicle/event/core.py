@@ -17,7 +17,7 @@ from chronicle.errors import (
 from chronicle.objects.core import Objects, camel_to_snake
 from chronicle.summary.core import Summary
 from chronicle.time import Time, Timedelta
-from chronicle.value import Interval, Tags
+from chronicle.value import Interval, Recurrence, Tags
 from chronicle.vim import get_event_syntax
 
 __author__ = "Sergey Vartanov"
@@ -52,6 +52,9 @@ class Event:
 
     comment: str | None = None
     """Free-form comment: text after ` -- ` in the event command."""
+
+    recurrence: Recurrence | None = None
+    """How often the task or the planned event repeats: `every: 1d`."""
 
     def __post_init__(self) -> None:
         assert self.time
@@ -137,6 +140,8 @@ class Event:
     def to_command(self) -> str:
         """Get command representation of an event, without time."""
         command: str = self.arguments.to_command(self)
+        if self.recurrence:
+            command += " " + self.recurrence.to_command()
         if self.comment:
             command += f" -- {self.comment}"
         return command

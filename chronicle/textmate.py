@@ -166,6 +166,13 @@ def get_textmate_grammar(
                     "name": "punctuation.separator.continuation.chronicle",
                 },
                 {
+                    "match": rf"{WORD_START}(every:){WORD_END}(?:\s+(\S+))?",
+                    "captures": {
+                        "1": {"name": "storage.modifier.prefix.chronicle"},
+                        "2": {"name": "variable.parameter.chronicle"},
+                    },
+                },
+                {
                     "match": r"https?://\S+",
                     "name": "markup.underline.link.chronicle",
                 },

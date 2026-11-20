@@ -25,6 +25,7 @@ from chronicle.tokens import (
     split_raw,
     tokenize,
 )
+from chronicle.value import RECURRENCE_PREFIX
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -60,7 +61,7 @@ def get_prefixes() -> set[str]:
         for x in arguments
         for argument in x.arguments
         if argument.prefix
-    }
+    } | {RECURRENCE_PREFIX}
 
 
 def _get_units(tokens: list[str], prefixes: set[str]) -> list[str]:

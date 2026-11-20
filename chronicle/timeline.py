@@ -13,6 +13,7 @@ from rich.table import Table
 
 from chronicle.approximation import Approximation
 from chronicle.errors import (
+    ChronicleArgumentError,
     ChronicleError,
     ChronicleUnknownTypeError,
     ChronicleValueError,
@@ -32,8 +33,9 @@ from chronicle.time import (
     Time,
     humanize_delta,
 )
-from chronicle.tokens import join_lines, join_tokens, tokenize
+from chronicle.tokens import Quoted, join_lines, join_tokens, tokenize
 from chronicle.util import empty_filter
+from chronicle.value import RECURRENCE_PREFIX, Recurrence
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -175,9 +177,12 @@ class Timeline:
             raise ChronicleValueError(message)
 
         if prefix in self.prefix_to_class:
+            recurrence: Recurrence | None
+            recurrence, parameters = extract_recurrence(parameters)
             event: Event = self.prefix_to_class[prefix].parse_command(
                 time, command, parameters, self.objects, path, line_number
             )
+            event.recurrence = recurrence
             event.is_task = is_task
             event.is_planned = is_planned or is_scheduled
             event.comment = comment
@@ -753,6 +758,46 @@ class CommandParser:
         r"""Parse lines of commands, joining lines continued with `\`."""
         for line_number, command in join_lines(commands):
             self.parse_command(command, line_number)
+
+
+def extract_recurrence(
+    tokens: list[str],
+) -> tuple[Recurrence | None, list[str]]:
+    """Extract `every: <code>` from event arguments.
+
+    Any event may repeat, so recurrence is not an argument of event classes.
+
+    :return: recurrence and the rest of the tokens
+    """
+    recurrence: Recurrence | None = None
+    rest: list[str] = []
+    message: str
+    index: int = 0
+
+    while index < len(tokens):
+        token: str = tokens[index]
+        if isinstance(token, Quoted):
+            rest.append(token)
+        elif token == RECURRENCE_PREFIX:
+            if index + 1 >= len(tokens):
+                message = f"No value after `{token}`."
+                raise ChronicleArgumentError(message)
+            if recurrence is not None:
+                message = f"Recurrence is specified twice in `{tokens}`."
+                raise ChronicleArgumentError(message)
+            recurrence = Recurrence(str(tokens[index + 1]))
+            index += 1
+        elif token.startswith("!") and "every_" in token:
+            message = (
+                f"Recurrence tag `{token}` is not supported, use `every:`, "
+                "e.g. `every: 1d`."
+            )
+            raise ChronicleArgumentError(message)
+        else:
+            rest.append(token)
+        index += 1
+
+    return recurrence, rest
 
 
 def load_file(timeline: Timeline, path: Path) -> None:

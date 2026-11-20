@@ -60,6 +60,23 @@ continues on the next one.
 A `\` inside quotes or a comment does not continue the line. A line ending with
 `\` should be followed by a non-empty line.
 
+### Recurrence
+
+Any task or planned event may repeat: `every: <period>`.
+
+| Period | Meaning |
+|---|---|
+| `1d`, `3d`, `2w`, `1m`, `1y` | every N days, weeks, months, or years |
+| `workday` | every day from Monday to Friday |
+| `Mo`, `Mo,We,Fr` | on these weekdays |
+| `1st`, `13th` | on this day of every month (the last day if the month is shorter) |
+
+<pre><code>[ ] <b>clean</b> <i>face</i> every: 1d
+[ ] <b>pay</b> for <i>rent</i> every: 1st</code></pre>
+
+The next occurrence is counted from the date of the task, not from the date it
+was done.
+
 ### Objects
 
 Define reusable objects to simplify your entries:
@@ -281,7 +298,8 @@ event and object type appended.
 | Timestamps and dates | `2024-01-01`, `09:00/09:30` |
 | Object references | `@inner_french` |
 | Languages | `.fr`, `.en` |
-| Tags | `!work`, `!every_day` |
+| Tags | `!work`, `!morning` |
+| Recurrence | `every: 1d`, `every: Mo,Fr` |
 | Subjects | `~fiction`, `~language/de` |
 | Intervals and durations | `10:00/45:00`, `1:52:00` |
 | Season and episode numbers | `s2`, `e15` |
@@ -333,7 +351,7 @@ commands and key mappings for working with tasks in your journal.
 - `:ChronicleDone` or <kbd>Space</kbd> <kbd>d</kbd>
   - Marks the current task as done (completes the task under the cursor).
   - Changes the event end time to the current time.
-  - If the task is recurring (e.g., contains `!every_day`), it will
+  - If the task is recurring (e.g., contains `every: 1d`), it will
     automatically schedule the next occurrence on the appropriate date.
 
 - `:ChroniclePause` or <kbd>Space</kbd> <kbd>p</kbd>

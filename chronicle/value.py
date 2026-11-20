@@ -256,6 +256,76 @@ class Subject(Value):
         return cls(string.lstrip("~/").split("/"))
 
 
+WEEKDAYS: list[str] = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+"""Weekday names, as in date lines like `2026-01-01 Th`."""
+
+_WEEKDAY: str = "|".join(WEEKDAYS)
+
+MAX_MONTH_DAY: int = 31
+
+RECURRENCE_PREFIX: str = "every:"
+"""Prefix of recurrence of any event, e.g. `every: 1d`."""
+
+RECURRENCE_PATTERN: re.Pattern = re.compile(
+    r"(?P<count>[1-9]\d*)(?P<unit>[dwmy])"
+    r"|workday"
+    rf"|(?P<weekdays>(?:{_WEEKDAY})(?:,(?:{_WEEKDAY}))*)"
+    r"|(?P<day>[1-9]\d?)(?P<suffix>st|nd|rd|th)"
+)
+
+
+def get_ordinal_suffix(number: int) -> str:
+    """Get English ordinal suffix: `st` for 1, `nd` for 2, `th` for 11."""
+    if number % 100 in {11, 12, 13}:
+        return "th"
+    return {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+
+
+@dataclass
+class Recurrence(Value):
+    """How often a task or a planned event repeats: `every: <code>`.
+
+    Codes: `1d`, `3d`, `2w`, `1m`, `1y` for every N days, weeks, months, or
+    years; `workday` for every day from Monday to Friday; `Mo,We,Fr` for these
+    weekdays; `13th` for this day of every month (the last day if the month is
+    shorter).
+    """
+
+    code: str
+    """Recurrence code, e.g. `3d`."""
+
+    prefix: ClassVar[str | None] = RECURRENCE_PREFIX
+
+    def __post_init__(self) -> None:
+        """Verify the recurrence code."""
+        message: str
+        if not (match := RECURRENCE_PATTERN.fullmatch(self.code)):
+            message = (
+                f"Unknown recurrence `{self.code}`, examples: `1d`, `2w`, "
+                "`1m`, `1y`, `workday`, `Mo,Fr`, `13th`."
+            )
+            raise ChronicleValueError(message)
+        if weekdays := match.group("weekdays"):
+            names: list[str] = weekdays.split(",")
+            if len(set(names)) != len(names):
+                message = f"Repeated weekday in recurrence `{self.code}`."
+                raise ChronicleValueError(message)
+        if day := match.group("day"):
+            number: int = int(day)
+            suffix: str = match.group("suffix")
+            if number > MAX_MONTH_DAY or suffix != get_ordinal_suffix(number):
+                message = f"Wrong day of month in recurrence `{self.code}`."
+                raise ChronicleValueError(message)
+
+    @classmethod
+    def from_prefixed(cls, string: str) -> Self:
+        """Create recurrence from the value after `every:`."""
+        return cls(string)
+
+    def to_command(self) -> str:
+        return f"{RECURRENCE_PREFIX} {self.code}"
+
+
 @dataclass
 class Tags(Value):
     """Arbitrary user tag set."""

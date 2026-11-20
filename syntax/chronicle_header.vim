@@ -16,6 +16,8 @@ hi def link chronicleString String
 hi def link chronicleTag chronicleEventValue
 hi def link chronicleAlias chronicleEventType
 hi def link chronicleContinuation Special
+hi def link chronicleRecurrence Prefix
+hi def link chronicleRecurrenceValue chroniclePrefixValue
 hi Prefix guifg=gray gui=italic
 
 " Time: moment or interval, start or end of interval may be omitted, e.g.
@@ -33,6 +35,9 @@ syntax match chronicleTag /\v(\S)@<!![0-9a-z_,-]+(\S)@!/ contained
 syntax match chronicleLink /\vhttps?:\/\/\S+/ contained
 syntax match chronicleComment /\v(\S)@<!--(\S)@!.*/
 syntax match chronicleContinuation /\v\\\s*$/ contained
+" Recurrence of any event: `every: 1d`.
+syntax match chronicleRecurrence /\v(\S)@<!every:(\S)@!/ contained nextgroup=chronicleRecurrenceValue skipwhite
+syntax match chronicleRecurrenceValue /\v\S+/ contained
 " A record continues on the next line if the line ends with `\`.
 syntax sync linecont /\v\\\s*$/
 syntax sync minlines=10

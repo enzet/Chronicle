@@ -124,12 +124,14 @@ function M.get_record_range(lines, line_number)
     return first, last
 end
 
--- Get repeat tag (`day` for `!every_day`) from a line.
+-- Get recurrence (`1d` for `every: 1d`) from a line.
 local function get_repeat_tag(line)
+    local previous = nil
     for part in line:gmatch("[^ ]+") do
-        if part:match("^!every_(.*)$") then
-            return part:match("^!every_(.*)$")
+        if previous == "every:" and part ~= "\\" then
+            return (part:gsub("\\$", ""))
         end
+        previous = part
     end
     return nil
 end
@@ -158,8 +160,8 @@ local function parse_event_line(line)
             if part ~= "" then
                 content = content .. " " .. part
             end
-            if part:match("^!every_(.*)$") then
-                repeat_tag = part:match("^!every_(.*)$")
+            if parts[i - 1] == "every:" then
+                repeat_tag = (part:gsub("\\$", ""))
             end
         elseif part == "[x]" then
             task_marker = part
@@ -249,57 +251,99 @@ function M.process_line()
     }
 end
 
--- Get next date.
-local function get_next_date(current_date, interval)
-    local year, month, day = current_date:match("(%d+)-(%d+)-(%d+)")
-    local os_date = os.time({
-        year = tonumber(year), month = tonumber(month), day = tonumber(day)
-    })
-    local new_date = os_date + interval * 86400
-    return new_date
+-- Parse date `YYYY-MM-DD` into year, month, and day numbers.
+local function parse_date(date)
+    local year, month, day = date:match("(%d+)-(%d+)-(%d+)")
+    return tonumber(year), tonumber(month), tonumber(day)
 end
 
--- Get max day of month.
-local function max_day_of_month(month)
-    if month == 2 then
-        return 28
-    end
-    if month == 4 or month == 6 or month == 9 or month == 11 then
-        return 30
-    end
-    return 31
+-- Get time of the date.  Noon, so that daylight saving time does not change
+-- the date.  Day and month may be out of range: `os.time` normalizes them.
+local function date_time(year, month, day)
+    return os.time({ year = year, month = month, day = day, hour = 12 })
 end
 
--- Get next month.
-local function get_next_month(current_date)
-    local year, month, day = current_date:match("(%d+)-(%d+)-(%d+)")
-    local year_number = tonumber(year)
-    local month_number = tonumber(month) + 1
-    local day_number = tonumber(day)
-    if month_number > 12 then
-        month_number = 1
-        year_number = year_number + 1
-    end
-    if day_number > max_day_of_month(month_number) then
-        day_number = max_day_of_month(month_number)
-    end
-    local new_date = os.time({
-        year = year_number, month = month_number, day = day_number
-    })
-    return new_date
+-- Get number of days in the month.
+local function days_in_month(year, month)
+    -- Day 0 of the next month is the last day of this month.
+    return os.date("*t", date_time(year, month + 1, 0)).day
 end
 
--- Get next year.
-local function get_next_year(current_date)
-    local year, month, day = current_date:match("(%d+)-(%d+)-(%d+)")
-    return os.time({
-        year = tonumber(year) + 1, month = tonumber(month), day = tonumber(day)
-    })
+-- Add months to the date.  The day is limited by the last day of the month.
+local function add_months(year, month, day, months)
+    local index = year * 12 + month - 1 + months
+    local new_year = math.floor(index / 12)
+    local new_month = index % 12 + 1
+    return date_time(
+        new_year, new_month, math.min(day, days_in_month(new_year, new_month))
+    )
 end
 
--- Add task to a later day according to the repeat tag (`day`, `N_days`,
--- `week`, `month`, `year`).  If `repeat_tag` is not specified, use the event's
--- repeat tag.  If `task_marker` is not specified, use `[ ]`.  Lines of
+-- Weekday numbers of `os.date`: Sunday is 1.
+local WEEKDAYS = { Su = 1, Mo = 2, Tu = 3, We = 4, Th = 5, Fr = 6, Sa = 7 }
+
+local ORDINAL_SUFFIXES = { st = true, nd = true, rd = true, th = true }
+
+-- Get time of the next date after the current date according to the
+-- recurrence: `1d`, `2w`, `1m`, `1y` (every N days, weeks, months, or years),
+-- `workday`, `Mo,Fr` (weekdays), or `13th` (day of month, the last day if the
+-- month is shorter).  Return `nil` for unknown recurrence.
+function M.get_next_occurrence(current_date, recurrence)
+    local year, month, day = parse_date(current_date)
+
+    local count, unit = recurrence:match("^(%d+)([dwmy])$")
+    if count then
+        count = tonumber(count)
+        if unit == "d" then
+            return date_time(year, month, day + count)
+        elseif unit == "w" then
+            return date_time(year, month, day + 7 * count)
+        elseif unit == "m" then
+            return add_months(year, month, day, count)
+        end
+        return add_months(year, month, day, 12 * count)
+    end
+
+    local weekdays = nil
+    if recurrence == "workday" then
+        weekdays = { [2] = true, [3] = true, [4] = true, [5] = true, [6] = true }
+    elseif recurrence:match("^%u%l[,%u%l]*$") then
+        weekdays = {}
+        for name in recurrence:gmatch("[^,]+") do
+            if not WEEKDAYS[name] then
+                return nil
+            end
+            weekdays[WEEKDAYS[name]] = true
+        end
+    end
+    if weekdays then
+        for offset = 1, 7 do
+            local time = date_time(year, month, day + offset)
+            if weekdays[os.date("*t", time).wday] then
+                return time
+            end
+        end
+    end
+
+    local month_day, suffix = recurrence:match("^(%d+)(%l%l)$")
+    if month_day and ORDINAL_SUFFIXES[suffix] then
+        month_day = tonumber(month_day)
+        if month_day < 1 or month_day > 31 then
+            return nil
+        end
+        local this_month_day = math.min(month_day, days_in_month(year, month))
+        if day < this_month_day then
+            return date_time(year, month, this_month_day)
+        end
+        return add_months(year, month, month_day, 1)
+    end
+
+    return nil
+end
+
+-- Add task to a later day according to the recurrence (see
+-- `get_next_occurrence`).  If `repeat_tag` is not specified, use the event's
+-- recurrence.  If `task_marker` is not specified, use `[ ]`.  Lines of
 -- `continuation` are added after the task.
 function M.repeat_task(
     event, current_date, repeat_tag, task_marker, continuation
@@ -312,23 +356,10 @@ function M.repeat_task(
         task_marker or "[ ]", event.content
     )
 
-    local next_date = nil
-    if repeat_tag == "day" then
-        next_date = get_next_date(current_date, 1)
-    elseif repeat_tag:match("(%d+)_days") then
-        next_date = get_next_date(
-            current_date, tonumber(repeat_tag:match("(%d+)_days"))
-        )
-    elseif repeat_tag == "week" then
-        next_date = get_next_date(current_date, 7)
-    elseif repeat_tag == "month" then
-        next_date = get_next_month(current_date)
-    elseif repeat_tag == "year" then
-        next_date = get_next_year(current_date)
-    end
+    local next_date = M.get_next_occurrence(current_date, repeat_tag)
 
     if next_date == nil then
-        notify("Chronicle: no valid repeat tag found")
+        notify("Chronicle: unknown recurrence `" .. repeat_tag .. "`")
         return
     end
 
@@ -473,7 +504,7 @@ function M.tomorrow()
     -- New task is always added to a later day, so the current line number is
     -- not affected.
     M.repeat_task(
-        state.event, state.current_date, "day", marker, state.continuation
+        state.event, state.current_date, "1d", marker, state.continuation
     )
     for _ = 0, #state.continuation do
         M.delete_line(M.get_cursor_line())
