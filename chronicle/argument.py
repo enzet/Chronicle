@@ -94,6 +94,17 @@ def default_loader(value: Any, _: Objects) -> Any:
     return value
 
 
+def _get_prefixed_loader(class_: type) -> Callable[[Any, Objects], Any]:
+    """Get loader for the value of a prefix-only value class."""
+
+    def load(value: Any, _: Objects) -> Any:
+        if from_prefixed := getattr(class_, "from_prefixed", None):
+            return from_prefixed(value)
+        return class_(float(value))
+
+    return load
+
+
 @dataclass
 class Argument:
     """Argument."""
@@ -320,9 +331,9 @@ class Arguments:
         if prefix is not None:
             argument.prefix = prefix
             if not argument.patterns:
-                # Prefix-only class: value is a plain number following the
-                # prefix token; use the class constructor as loader.
-                argument.loader = lambda v, _, cls=class_: cls(float(v))
+                # Prefix-only class: value is the token following the prefix,
+                # parsed by `from_prefixed` if defined, otherwise a number.
+                argument.loader = _get_prefixed_loader(class_)
 
         self.arguments.append(argument)
 

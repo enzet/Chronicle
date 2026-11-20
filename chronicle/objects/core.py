@@ -194,7 +194,7 @@ class Thing(Object):
         .add(
             Argument(
                 "expired",
-                prefix="exp:",
+                prefix="expires:",
                 loader=lambda value, _: Moment.from_string(value),
             )
         )
@@ -205,14 +205,13 @@ class Thing(Object):
                 loader=lambda value, _: Moment.from_string(value),
             )
         )
-        .add(Argument("temperature", prefix="temp:"))
+        .add(Argument("temperature", prefix="temperature:"))
         .add(
-            # Accepts `retired`, `retired:<date>`, and `retired: <date>`. The
-            # date is not stored.
+            # Accepts `retired` and `retired: <date>`. The date is not stored.
             Argument(
                 "retired",
                 prefix="retired:",
-                patterns=[re.compile(r"retired(:\S+)?")],
+                patterns=[re.compile(r"retired")],
                 extractors=[lambda _: True],
                 loader=lambda _value, _objects: True,
             )
@@ -537,8 +536,8 @@ class Person(Object):
     arguments: ClassVar[Arguments] = (
         Arguments(["person"], "person")
         .add(Argument("name"))
-        .add(Argument("telegram", prefix="tg:"))
-        .add(Argument("whatsapp", prefix="wa:"))
+        .add(Argument("telegram", prefix="telegram:"))
+        .add(Argument("whatsapp", prefix="whatsapp:"))
         .add_class_argument("birthday", Date)
     )
 

@@ -55,6 +55,9 @@ COMMANDS: list[str] = [
     "metro @a/@b transit",
     "train 106 @a/@b c3 s52",
     "weight 54.3kg",
+    "eat banana carbs: 34 protein: 2 saturated_fat: 0.5"
+    " dairy_saturated_fat: 0.1 fiber: 3 sugar: 18 added_sugar: 1 fe: 0.3"
+    " vitamin_d: 0 vitamin_c: 10 vitamin_b12: 0 alcohol: 0 liquid: 100",
 ]
 
 

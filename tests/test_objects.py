@@ -4,6 +4,7 @@ import pytest
 
 from chronicle.errors import (
     ChronicleObjectNotFoundError,
+    ChronicleParseError,
     ChronicleUnknownTypeError,
 )
 from chronicle.event.common import CookEvent
@@ -423,9 +424,9 @@ def test_clothes_parse_with_size() -> None:
     assert objects["shirt"].size == "M"
 
 
-def test_clothes_parse_with_art() -> None:
+def test_clothes_parse_with_article() -> None:
     """Parsing a clothes declaration captures article number."""
-    timeline = parse('coat @coat1 = "Winter Coat" art: ABC123')
+    timeline = parse('coat @coat1 = "Winter Coat" article: ABC123')
     objects = timeline.objects.objects
     assert isinstance(objects["coat1"], Coat)
     assert objects["coat1"].art == "ABC123"
@@ -507,3 +508,42 @@ def test_get_commands_book() -> None:
     assert len(commands) == 1
     assert "idiot" in commands[0]
     assert "Idiot" in commands[0]
+
+
+def test_person_messenger_prefixes() -> None:
+    """Person declaration uses full messenger prefixes."""
+    timeline = parse("person @alice = Alice telegram: alice whatsapp: 123")
+    alice = timeline.objects.objects["alice"]
+    assert isinstance(alice, Person)
+    assert alice.telegram == "alice"
+    assert alice.whatsapp == "123"
+
+
+def test_thing_full_prefixes() -> None:
+    """Thing declaration uses `expires:`, `temperature:`, and `retired:`."""
+    timeline = parse(
+        "thing @card = Card expires: 2030-03 temperature: cold\n"
+        "thing @old = Old retired: 2024-01-01\n"
+        "thing @older = Older retired"
+    )
+    objects = timeline.objects.objects
+    assert objects["card"].expired is not None
+    assert objects["card"].temperature == "cold"
+    assert objects["old"].retired
+    assert objects["older"].retired
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "thing @x = X exp: 2030-03",
+        "thing @x = X temp: cold",
+        "person @x = X tg: x",
+        "coat @x = X art: ABC123",
+        "thing @x = X retired:2024-01-01",
+    ],
+)
+def test_old_prefixes_are_rejected(command: str) -> None:
+    """Abbreviated and attached prefixes are no longer accepted."""
+    with pytest.raises(ChronicleParseError):
+        parse(command)

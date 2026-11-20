@@ -291,6 +291,11 @@ class ProgrammingLanguage(Value):
         return f".{self.code}"
 
 
+OSM_PATTERN: re.Pattern = re.compile(
+    r"(?P<type>[a-z]+)/(?P<id>\d+)/(?P<version>\d+)"
+)
+
+
 @dataclass
 class OSM(Value):
     """OpenStreetMap object.
@@ -308,16 +313,22 @@ class OSM(Value):
     version: int
     """OpenStreetMap object version."""
 
-    patterns: ClassVar[list[re.Pattern]] = [
-        re.compile(r"osm:(?P<type>[a-z]+)/(?P<id>\d+)/(?P<version>\d+)")
-    ]
-    extractors: ClassVar[list[Callable]] = [
-        lambda groups: OSM(
-            type=groups("type"),
-            id=int(groups("id")),
-            version=int(groups("version")),
+    prefix: ClassVar[str | None] = "osm:"
+
+    @classmethod
+    def from_prefixed(cls, string: str) -> Self:
+        """Create from `<type>/<id>/<version>`, e.g. `way/123/4`."""
+        if not (match := OSM_PATTERN.fullmatch(string)):
+            message: str = f"Unknown OpenStreetMap object: `{string}`."
+            raise ChronicleValueError(message)
+        return cls(
+            type=match.group("type"),
+            id=int(match.group("id")),
+            version=int(match.group("version")),
         )
-    ]
+
+    def to_command(self) -> str:
+        return f"osm: {self.type}/{self.id}/{self.version}"
 
 
 @dataclass
@@ -510,7 +521,7 @@ class Carbohydrates(Value):
     prefix: ClassVar[str | None] = "carbs:"
 
     def to_command(self) -> str:
-        return f"carbs: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -518,10 +529,10 @@ class Protein(Value):
     """Protein in grams."""
 
     value: float
-    prefix: ClassVar[str | None] = "prot:"
+    prefix: ClassVar[str | None] = "protein:"
 
     def to_command(self) -> str:
-        return f"prot: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -532,7 +543,7 @@ class Fat(Value):
     prefix: ClassVar[str | None] = "fat:"
 
     def to_command(self) -> str:
-        return f"fat: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -540,10 +551,10 @@ class SaturatedFat(Value):
     """Saturated fat in grams."""
 
     value: float
-    prefix: ClassVar[str | None] = "sfat:"
+    prefix: ClassVar[str | None] = "saturated_fat:"
 
     def to_command(self) -> str:
-        return f"sfat: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -551,10 +562,10 @@ class DairySaturatedFat(Value):
     """Dairy saturated fat in grams."""
 
     value: float
-    prefix: ClassVar[str | None] = "dsfat:"
+    prefix: ClassVar[str | None] = "dairy_saturated_fat:"
 
     def to_command(self) -> str:
-        return f"dsfat: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -562,10 +573,10 @@ class Fiber(Value):
     """Dietary fiber in grams."""
 
     value: float
-    prefix: ClassVar[str | None] = "fib:"
+    prefix: ClassVar[str | None] = "fiber:"
 
     def to_command(self) -> str:
-        return f"fib: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -573,10 +584,10 @@ class Sugar(Value):
     """Total sugar in grams."""
 
     value: float
-    prefix: ClassVar[str | None] = "sg:"
+    prefix: ClassVar[str | None] = "sugar:"
 
     def to_command(self) -> str:
-        return f"sg: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -584,10 +595,10 @@ class AddedSugar(Value):
     """Added sugar in grams."""
 
     value: float
-    prefix: ClassVar[str | None] = "asg:"
+    prefix: ClassVar[str | None] = "added_sugar:"
 
     def to_command(self) -> str:
-        return f"asg: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -598,7 +609,7 @@ class Omega3(Value):
     prefix: ClassVar[str | None] = "omega3:"
 
     def to_command(self) -> str:
-        return f"omega3: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -609,7 +620,7 @@ class Calcium(Value):
     prefix: ClassVar[str | None] = "ca:"
 
     def to_command(self) -> str:
-        return f"ca: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -620,7 +631,7 @@ class Iron(Value):
     prefix: ClassVar[str | None] = "fe:"
 
     def to_command(self) -> str:
-        return f"fe: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -628,10 +639,10 @@ class VitaminD(Value):
     """Vitamin D in international units (IU)."""
 
     value: float
-    prefix: ClassVar[str | None] = "vitd:"
+    prefix: ClassVar[str | None] = "vitamin_d:"
 
     def to_command(self) -> str:
-        return f"vitd: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -642,7 +653,7 @@ class Magnesium(Value):
     prefix: ClassVar[str | None] = "mg:"
 
     def to_command(self) -> str:
-        return f"mg: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -653,7 +664,7 @@ class Zinc(Value):
     prefix: ClassVar[str | None] = "zn:"
 
     def to_command(self) -> str:
-        return f"zn: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -664,7 +675,7 @@ class Potassium(Value):
     prefix: ClassVar[str | None] = "k:"
 
     def to_command(self) -> str:
-        return f"k: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -675,7 +686,7 @@ class Sodium(Value):
     prefix: ClassVar[str | None] = "na:"
 
     def to_command(self) -> str:
-        return f"na: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -683,10 +694,10 @@ class VitaminC(Value):
     """Vitamin C in milligrams."""
 
     value: float
-    prefix: ClassVar[str | None] = "vitc:"
+    prefix: ClassVar[str | None] = "vitamin_c:"
 
     def to_command(self) -> str:
-        return f"vitc: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -694,10 +705,10 @@ class VitaminB12(Value):
     """Vitamin B12 in micrograms."""
 
     value: float
-    prefix: ClassVar[str | None] = "vitb12:"
+    prefix: ClassVar[str | None] = "vitamin_b12:"
 
     def to_command(self) -> str:
-        return f"vitb12: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass
@@ -705,10 +716,10 @@ class Alcohol(Value):
     """Pure alcohol (ethanol) in grams."""
 
     value: float
-    prefix: ClassVar[str | None] = "alc:"
+    prefix: ClassVar[str | None] = "alcohol:"
 
     def to_command(self) -> str:
-        return f"alc: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 KILO: int = 1000
@@ -743,10 +754,10 @@ class Liquid(Value):
     value: float
     """Volume value in milliliters."""
 
-    prefix: ClassVar[str | None] = "lq:"
+    prefix: ClassVar[str | None] = "liquid:"
 
     def to_command(self) -> str:
-        return f"lq: {self.value:g}"
+        return f"{self.prefix} {self.value:g}"
 
 
 @dataclass

@@ -20,7 +20,7 @@ class Clothes(Thing):
 
     arguments: ClassVar[Arguments] = (
         Thing.arguments.replace(["clothes"], "clothes")
-        .add(Argument("art", prefix="art:"))
+        .add(Argument("art", prefix="article:"))
         .add(Argument("size", patterns=[re.compile(r"^(X+S|S|M|L|X+L)$")]))
     )
 

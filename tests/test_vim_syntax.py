@@ -103,7 +103,8 @@ def test_object_pattern() -> None:
     """Object argument patterns are generated."""
     assert "syntax match MountainObjectArguments" in Mountain.get_vim_syntax()
     assert "?P<" not in Project.get_vim_syntax()
-    assert "osm:%([a-z]+)" in Place.get_vim_syntax()
+    assert r"%(Q\d+)" in Place.get_vim_syntax()
+    assert "osm:)" in Place.get_vim_syntax()
 
 
 def test_object_prefix() -> None:
