@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from chronicle.event.art import ListenPodcastEvent
+from chronicle.event.art import ListenEvent
 from chronicle.event.common import CleanEvent
 from chronicle.event.sport import RunEvent
 from chronicle.objects.core import Book, Mountain, Place, Project, Thing
@@ -73,7 +73,7 @@ def test_event_region() -> None:
 
 def test_event_region_all_prefixes() -> None:
     """Region starts with any prefix of the class, not the class name."""
-    assert r"start=/\v<podcast>/" in ListenPodcastEvent.get_vim_syntax()
+    assert r"start=/\v<listen>/" in ListenEvent.get_vim_syntax()
     assert r"start=/\v<%(clean|wash)>/" in CleanEvent.get_vim_syntax()
 
 

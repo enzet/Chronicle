@@ -13,13 +13,12 @@ from rich.console import Console
 from rich.table import Table
 
 from chronicle.event.art import (
-    ListenAudiobookEvent,
-    ListenPodcastEvent,
+    ListenEvent,
     ReadEvent,
     WatchEvent,
 )
 from chronicle.event.core import Event
-from chronicle.objects.core import Podcast, Text, Video
+from chronicle.objects.core import Audiobook, Podcast, Text, Video
 from chronicle.timeline import Timeline
 from chronicle.util import empty_filter, filter_by_year
 from chronicle.value import AudiobookVolume, Language, Volume
@@ -235,13 +234,15 @@ class PodcastViewer:
     def print_podcasts(self) -> None:
         """Print podcasts."""
 
-        podcasts: dict[Podcast, list[ListenPodcastEvent]] = defaultdict(list)
+        podcasts: dict[Podcast, list[ListenEvent]] = defaultdict(list)
 
         for event in sorted(
             self.timeline.events, key=lambda e: e.time.get_lower()
         ):
-            if isinstance(event, ListenPodcastEvent) and event.podcast:
-                podcasts[event.podcast].append(event)
+            if isinstance(event, ListenEvent) and isinstance(
+                event.audio, Podcast
+            ):
+                podcasts[event.audio].append(event)
 
         for podcast, events in podcasts.items():
             seasons: dict[int, list[int | str]] = defaultdict(list)
@@ -426,12 +427,10 @@ class BookViewer:
 
     def get_books(
         self, filter_: Callable
-    ) -> dict[Text, list[ReadEvent | ListenAudiobookEvent]]:
+    ) -> dict[Text, list[ReadEvent | ListenEvent]]:
         """Get books."""
 
-        books: dict[Text, list[ReadEvent | ListenAudiobookEvent]] = defaultdict(
-            list
-        )
+        books: dict[Text, list[ReadEvent | ListenEvent]] = defaultdict(list)
         for event in self.timeline.get_events(filter_=filter_):
             if (
                 isinstance(event, ReadEvent)
@@ -442,14 +441,14 @@ class BookViewer:
             ):
                 books[event.text].append(event)
             if (
-                isinstance(event, ListenAudiobookEvent)
-                and event.audiobook
-                and event.audiobook.book
+                isinstance(event, ListenEvent)
+                and isinstance(event.audio, Audiobook)
+                and event.audio.book
                 and (
                     not self.languages or event.get_language() in self.languages
                 )
             ):
-                books[event.audiobook.book].append(event)
+                books[event.audio.book].append(event)
         return books
 
     def print_books(
@@ -474,8 +473,8 @@ class BookViewer:
         else:
             filter_ = empty_filter
 
-        books: dict[Text, list[ReadEvent | ListenAudiobookEvent]] = (
-            self.get_books(filter_)
+        books: dict[Text, list[ReadEvent | ListenEvent]] = self.get_books(
+            filter_
         )
 
         # Read pages, coverage, terminal row, and HTML row for each book.
@@ -568,8 +567,8 @@ class BookViewer:
     def show_book_volume(self, arguments: argparse.Namespace) -> None:
         """Show book volume."""
 
-        books: dict[Text, list[ReadEvent | ListenAudiobookEvent]] = (
-            self.get_books(lambda x: arguments.request.match(x.title))
+        books: dict[Text, list[ReadEvent | ListenEvent]] = self.get_books(
+            lambda x: arguments.request.match(x.title)
         )
         for book, events in books.items():
             if not book:

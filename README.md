@@ -38,7 +38,7 @@ Events are activities that have occurred, while tasks are planned future events.
 <pre><code><i style="color: green;">-- Comments start with `--`.</i>
 
 <i style="color: green;">-- Completed events.</i>
-<b>podcast</b> @<u>inner_french</u> e147 00:00/45:00
+<b>listen</b> @<u>inner_french</u> e147 00:00/45:00
 19:00/19:30 <b>run</b> 5.2km
 
 <i style="color: green;">-- Tasks (prefixed with [ ] or [x]).</i>
@@ -103,6 +103,17 @@ Define reusable objects to simplify your entries:
 <pre><code><b>podcast</b> @<u>innerfrench</u> = <i>Inner French Podcast</i> .fr
 <b>book</b> @<u>dune</u> = <i>Dune</i> by <i>Frank Herbert</i></code></pre>
 
+Events accept objects of a kind, including more specific kinds:
+
+| Event    | Accepts                                 |
+|----------|-----------------------------------------|
+| `read`   | text: `book`, `paper`, or a plain title |
+| `listen` | audio: `podcast`, `audiobook`, or a plain title |
+| `cook`   | food: `dish` or `drink`                 |
+
+A reference to an object of another kind, e.g. `read @innerfrench`, is an
+error.
+
 ### Special Commands
 
 Date entries help organize your journal chronologically:
@@ -123,7 +134,7 @@ Date entries help organize your journal chronologically:
 09:00/09:30 <b>run</b> 5.2km
 
 <b>read</b> @<u>dune</u> 120/140p
-<b>podcast</b> @<u>inner_french</u> e50 45:00
+<b>listen</b> @<u>inner_french</u> e50 45:00
 
 >>> 20:00/ <b>concert</b> <i>Radiohead</i>
 

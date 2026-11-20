@@ -756,14 +756,40 @@ class Video(ArtObject):
 
 
 @dataclass
-class Podcast(Object):
-    """Episodic series of digital audio."""
+class Audio(Object):
+    """Something to listen to: a podcast, an audiobook, or other audio.
+
+    Audio of unknown kind, e.g. `listen "Some talk"`, is an `Audio` itself.
+    """
 
     title: str | None = None
-    """Title of the podcast."""
+    """Title of the audio."""
 
     language: Language | None = None
-    """Language of the podcast."""
+    """Language of the audio."""
+
+    @override
+    def to_string(self) -> str:
+        return self.title or f"(Unknown {self.get_type()})"
+
+    @classmethod
+    def from_value(cls, value: str) -> Self:
+        return cls("", title=value)
+
+    def get_language(self) -> Language | None:
+        """Get language of the audio."""
+        return self.language
+
+    arguments: ClassVar[Arguments] = (
+        Arguments(["audio"], "audio")
+        .add(Argument("title"))
+        .add_class_argument("language", Language)
+    )
+
+
+@dataclass
+class Podcast(Audio):
+    """Episodic series of digital audio."""
 
     wikidata_id: WikidataId | None = None
     """Wikidata entity identifier (`None` if unspecified)."""
@@ -893,14 +919,11 @@ class Paper(Text):
 
 
 @dataclass
-class Audiobook(Object):
+class Audiobook(Audio):
     """Audio version of the book."""
 
     book: Text | None = None
     """Text that was read aloud."""
-
-    language: Language | None = None
-    """Language of the audiobook."""
 
     duration: Timedelta | None = None
     """Duration of the audiobook."""
@@ -919,6 +942,7 @@ class Audiobook(Object):
     def from_value(cls, value: str) -> Self:
         return cls("", book=Book("", title=value))
 
+    @override
     def get_language(self) -> Language | None:
         if self.book and self.book.language:
             return self.book.language

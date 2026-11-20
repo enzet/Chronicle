@@ -8,6 +8,7 @@ from chronicle.argument import Argument, Arguments
 from chronicle.errors import ChronicleSummaryError, ChronicleValueError
 from chronicle.event.core import Event
 from chronicle.objects.core import (
+    Audio,
     Audiobook,
     Ballet,
     Concert,
@@ -39,114 +40,207 @@ __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
 
 
+SPEED_PATTERN: re.Pattern = re.compile(r"x(\d+(?:\.\d*)?|\.\d+)")
+"""Playback speed, e.g. `x1.5`."""
+
+
 @dataclass
 class ListenEvent(Event):
-    """Event representing listening to audio content."""
+    """Event representing listening to audio: a podcast, an audiobook, etc.
 
-    title: str | None = None
-    """Title of what was listened to."""
+    E.g. `listen @inner_french e169 00:00/36:00`, `listen @audio_idiot 0/13%`,
+    or `listen .de 20:00 using @chatgpt`.
+    """
+
+    audio: Audio | None = None
+    """What was listened to: a podcast, an audiobook, or other audio."""
+
+    season: int | None = None
+    """Season number of a podcast."""
+
+    episode: str | None = None
+    """Episode number or name of a podcast."""
+
+    interval: Interval | None = None
+    """Interval of the audio that was listened to."""
 
     duration: Timedelta | None = None
     """Duration of the listening session."""
 
+    volume: AudiobookVolume | None = None
+    """Portion of an audiobook that was listened to, e.g. `10/20%`."""
+
     language: Language | None = None
-    """Language of the audio content."""
+    """Language of the audio, if the audio does not specify it."""
 
     service: Service | None = None
-    """Service used to listen to the audio content."""
+    """Service used to listen to the audio."""
+
+    speed: float | None = None
+    """Playback speed multiplier."""
+
+    part: str | None = None
+    """Part, chapter, or lecture of an audiobook, e.g. `38` or `Socrates`."""
 
     arguments: ClassVar[Arguments] = (
         Arguments(["listen"], "listen")
-        .add(Argument("title"))
-        .add_class_argument("duration", Timedelta)
-        .add_class_argument("language", Language)
-        .add_object_argument("service", Service)
-    )
-
-    @override
-    def register_summary(
-        self, summary: Summary, ratio: float = 1.0, is_main: bool = True
-    ) -> None:
-        if self.language:
-            duration: float | None = self.get_duration()
-            if duration:
-                summary.register_listen(
-                    duration * ratio, self.language, self.service
-                )
-
-
-@dataclass
-class ListenPodcastEvent(Event):
-    """Event representing listening to a podcast episode."""
-
-    podcast: Podcast | None = None
-    """Podcast that was listened to."""
-
-    season: int | None = None
-    """Season number of the podcast."""
-
-    episode: str | None = None
-    """Episode number or name."""
-
-    speed: float | None = None
-    """Speed at which the podcast was listened to."""
-
-    interval: Interval | None = None
-    """Duration of the podcast listening session."""
-
-    duration: Timedelta | None = None
-    """Duration of the podcast listening session."""
-
-    service: Service | None = None
-    """Service used to listen to the podcast."""
-
-    arguments: ClassVar[Arguments] = (
-        Arguments(["podcast"], "listen to podcast")
-        .add_object_argument("podcast", Podcast)
+        .add_object_argument("audio", Audio)
         .add_class_argument("season", Season)
         .add_class_argument("episode", Episode)
         .add_class_argument("interval", Interval)
         .add_class_argument("duration", Timedelta)
+        .add_class_argument("volume", AudiobookVolume)
+        .add_class_argument("language", Language)
         .add_object_argument("service", Service)
         .add(
             Argument(
                 "speed",
-                patterns=[re.compile(r"x(\d+(\.\d*))")],
+                patterns=[SPEED_PATTERN],
                 extractors=[lambda groups: float(groups(1))],
                 command_printer=lambda x: f"x{float(x)}",
             )
         )
+        .add(
+            Argument(
+                "part",
+                prefix="part:",
+                command_printer=lambda x: f"part: {x}",
+            )
+        )
     )
 
+    def get_language(self) -> Language | None:
+        """Get language of the event or of the audio."""
+        if self.language:
+            return self.language
+        if self.audio:
+            return self.audio.get_language()
+        return None
+
+    @override
     def get_duration(self) -> float | None:
         """Get duration of the listening session in seconds."""
         if self.interval:
             return self.interval.get_duration()
         if self.duration:
             return self.duration.total_seconds()
+        if (
+            self.volume
+            and isinstance(self.audio, Audiobook)
+            and self.audio.duration
+        ):
+            return self.volume.get_ratio() * self.audio.duration.total_seconds()
         return self.time.get_duration()
-
-    def get_language(self) -> Language | None:
-        """Get language of the podcast."""
-        if self.podcast:
-            return self.podcast.language
-        return None
 
     @override
     def register_summary(
         self, summary: Summary, ratio: float = 1.0, is_main: bool = True
     ) -> None:
-        language: Language | None = self.get_language()
+        if isinstance(self.audio, Audiobook):
+            self._register_audiobook(
+                self.audio, summary, ratio, is_main=is_main
+            )
+        elif isinstance(self.audio, Podcast):
+            self._register_podcast(self.audio, summary, ratio)
+        elif (language := self.get_language()) and (
+            duration := self.get_duration()
+        ):
+            summary.register_listen(duration * ratio, language, self.service)
 
+    def _register_podcast(
+        self, podcast: Podcast, summary: Summary, ratio: float
+    ) -> None:
+        """Register listening to a podcast episode."""
+
+        language: Language | None = self.get_language()
         if not language:
             message: str = f"Event `{self}` has no language."
             raise ChronicleValueError(message, self)
 
-        if duration := self.get_duration():
-            service: Service | None = self.service or (
-                self.podcast.service if self.podcast else None
+        duration: float | None = None
+        if self.interval:
+            duration = self.interval.get_duration()
+        elif self.duration:
+            duration = self.duration.total_seconds()
+        else:
+            duration = self.time.get_duration()
+
+        if duration:
+            summary.register_listen(
+                duration * ratio, language, self.service or podcast.service
             )
-            summary.register_listen(duration * ratio, language, service)
+
+    def _register_audiobook(
+        self,
+        audiobook: Audiobook,
+        summary: Summary,
+        ratio: float,
+        *,
+        is_main: bool,
+    ) -> None:
+        """Register listening to an audiobook."""
+
+        message: str
+        time_duration: float | None = (
+            self.time.get_duration()
+            if not self.time.is_assumed and self.time.has_hours()
+            else None
+        )
+        if (
+            not self.interval
+            and not self.volume
+            and not self.duration
+            and not time_duration
+        ):
+            message = (
+                f"Event {self} has neither interval, duration, volume, nor "
+                "time span."
+            )
+            raise ChronicleSummaryError(message, self)
+
+        language: Language | None = self.get_language()
+        if not language:
+            # Old records may lack the language, there is nothing to register.
+            return
+
+        duration: float | None = None
+
+        if self.interval:
+            duration = self.interval.get_duration()
+        elif self.duration:
+            duration = self.duration.total_seconds()
+        elif not self.volume:
+            duration = time_duration
+        else:
+            if not audiobook.duration:
+                message = f"{audiobook} has no duration."
+                raise ChronicleValueError(message, self)
+            duration = (
+                self.volume.get_ratio() * audiobook.duration.total_seconds()
+            )
+
+        # Register finished audiobook.
+        if is_main and (
+            self.volume
+            and self.volume.measure == "percent"
+            and self.volume.to_ == MAX_PERCENT
+            and audiobook.book
+        ):
+            summary.register_finished_book(audiobook.book)
+
+        if duration:
+            if duration > SECONDS_IN_DAY:
+                message = f"Event {self} has duration {duration}."
+                raise ChronicleValueError(message, self)
+            summary.register_listen(duration * ratio, language, self.service)
+            if audiobook.book and audiobook.duration and audiobook.book.volume:
+                summary.register_read_pages(
+                    duration
+                    / audiobook.duration.total_seconds()
+                    * ratio
+                    * audiobook.book.volume,
+                    language,
+                )
 
 
 @dataclass
@@ -529,141 +623,6 @@ class WatchEvent(Event):
         if self.episode:
             result += f" E {self.episode}"
         return result
-
-
-@dataclass
-class ListenAudiobookEvent(Event):
-    """Event representing listening to an audiobook."""
-
-    audiobook: Audiobook | None = None
-    """Audiobook that was listened to."""
-
-    interval: Interval | None = None
-    """Interval of the audiobook that was listened to."""
-
-    volume: AudiobookVolume | None = None
-    """Volume or portion of the audiobook that was listened to."""
-
-    duration: Timedelta | None = None
-    """Duration of the listening session."""
-
-    speed: float | None = None
-    """Playback speed multiplier."""
-
-    service: Service | None = None
-    """Service used to listen to the audiobook."""
-
-    part: str | None = None
-    """Part, chapter, or lecture of the audiobook, e.g. `38` or `Socrates`."""
-
-    arguments: ClassVar[Arguments] = (
-        Arguments(["audiobook"], "listen to audiobook")
-        .add_object_argument("audiobook", Audiobook)
-        .add_class_argument("interval", Interval)
-        .add_class_argument("duration", Timedelta)
-        .add_class_argument("volume", AudiobookVolume)
-        .add_object_argument("service", Service)
-        .add(
-            Argument(
-                "speed",
-                loader=lambda value, _: float(value),
-                patterns=[re.compile(r"x(\d*\.\d*)")],
-                command_printer=lambda x: f"x{float(x)}",
-            )
-        )
-        .add(
-            Argument(
-                "part",
-                prefix="part:",
-                command_printer=lambda x: f"part: {x}",
-            )
-        )
-    )
-
-    def get_language(self) -> Language | None:
-        """Get language of the audiobook."""
-        return self.audiobook.get_language() if self.audiobook else None
-
-    @override
-    def register_summary(
-        self, summary: Summary, ratio: float = 1.0, is_main: bool = True
-    ) -> None:
-        """Register this audiobook event in the summary statistics."""
-
-        message: str
-        time_duration: float | None = (
-            self.time.get_duration()
-            if not self.time.is_assumed and self.time.has_hours()
-            else None
-        )
-        if (
-            not self.interval
-            and not self.volume
-            and not self.duration
-            and not time_duration
-        ):
-            message = (
-                f"Event {self} has neither interval, duration, volume, nor "
-                "time span."
-            )
-            raise ChronicleSummaryError(message, self)
-
-        language: Language | None = self.get_language()
-        if not language:
-            # Old records may lack the language, there is nothing to register.
-            return
-
-        duration: float | None = None
-
-        if self.interval:
-            duration = self.interval.get_duration()
-        elif self.duration:
-            duration = self.duration.total_seconds()
-        elif not self.volume:
-            duration = time_duration
-        elif self.volume:
-            if not self.audiobook:
-                message = f"Cannot get audiobook for event {self}."
-                raise ChronicleValueError(message, self)
-            if not isinstance(self.audiobook, Audiobook):
-                message = f"{self.audiobook} is not an audiobook."
-                raise ChronicleValueError(message, self)
-            if not self.audiobook.duration:
-                message = f"{self.audiobook} has no duration."
-                raise ChronicleValueError(message, self)
-            duration = (
-                self.volume.get_ratio()
-                * self.audiobook.duration.total_seconds()
-            )
-
-        # Register finished audiobook.
-        if is_main and (
-            self.volume
-            and self.volume.measure == "percent"
-            and self.volume.to_ == MAX_PERCENT
-            and self.audiobook
-            and self.audiobook.book
-        ):
-            summary.register_finished_book(self.audiobook.book)
-
-        if duration:
-            if duration > SECONDS_IN_DAY:
-                message = f"Event {self} has duration {duration}."
-                raise ChronicleValueError(message, self)
-            summary.register_listen(duration * ratio, language, self.service)
-            if (
-                self.audiobook
-                and self.audiobook.book
-                and self.audiobook.duration
-                and self.audiobook.book.volume
-            ):
-                summary.register_read_pages(
-                    duration
-                    / self.audiobook.duration.total_seconds()
-                    * ratio
-                    * self.audiobook.book.volume,
-                    language,
-                )
 
 
 @dataclass

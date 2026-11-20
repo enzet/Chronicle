@@ -9,9 +9,8 @@ import pytest
 from chronicle.errors import ChronicleError, ChronicleObjectTypeError
 from chronicle.event.art import (
     DrawEvent,
-    ListenAudiobookEvent,
+    ListenEvent,
     ListenMusicEvent,
-    ListenPodcastEvent,
     WatchEvent,
 )
 from chronicle.event.common import (
@@ -36,6 +35,7 @@ from chronicle.objects.core import (
     Glasses,
     Object,
     Phone,
+    Podcast,
     Project,
 )
 from chronicle.time import Context, Timedelta
@@ -67,16 +67,17 @@ def test_listen_podcast() -> None:
     """Test listening podcast command."""
 
     timeline: Timeline = parse(
-        '2022-01-01T13:00:00/2022-01-01T14:00:00 podcast "Inner French" e5'
+        'podcast inner_french = "Inner French" .fr\n'
+        "2022-01-01T13:00:00/2022-01-01T14:00:00 listen @inner_french e5"
         " 10:00/20:00"
     )
     events: list[Event] = timeline.events
 
     assert len(events) == 1
     event: Event = events[0]
-    assert isinstance(event, ListenPodcastEvent)
-    assert event.podcast
-    assert event.podcast.title == "Inner French"
+    assert isinstance(event, ListenEvent)
+    assert isinstance(event.audio, Podcast)
+    assert event.audio.title == "Inner French"
     assert event.episode == "5"
     assert event.interval == Interval(
         start=Timedelta(timedelta(minutes=10)),
@@ -114,20 +115,22 @@ def test_listen_music() -> None:
 
 
 def test_listen_audiobook() -> None:
-    """Test listening song command with title, artist, and album."""
+    """Test listening to an audiobook with speed and interval."""
 
     timeline: Timeline = parse(
-        "2022-01-01T13:00:00/2022-01-01T14:00:00 audiobook Idiot x1.25"
+        "book idiot = Idiot .ru\n"
+        "audiobook idiot_audio = @idiot\n"
+        "2022-01-01T13:00:00/2022-01-01T14:00:00 listen @idiot_audio x1.25"
         " 00:00/10:00"
     )
     events: list[Event] = timeline.events
 
     assert len(events) == 1
     event: Event = events[0]
-    assert isinstance(event, ListenAudiobookEvent)
-    assert event.audiobook
-    assert event.audiobook.book
-    assert event.audiobook.book.title == "Idiot"
+    assert isinstance(event, ListenEvent)
+    assert isinstance(event.audio, Audiobook)
+    assert event.audio.book
+    assert event.audio.book.title == "Idiot"
     assert event.speed == 1.25  # noqa: PLR2004
     assert event.interval == Interval(
         start=Timedelta(), end=Timedelta(timedelta(minutes=10))
@@ -135,18 +138,18 @@ def test_listen_audiobook() -> None:
 
 
 def test_listen_audiobook_hour_interval() -> None:
-    """Test listening song command with title, artist, and album."""
+    """Test listening with an interval longer than an hour."""
 
     timeline: Timeline = parse(
         """
-        2022-01-01T13:00:00/2022-01-01T14:00:00 audiobook idiot 1:10:10/2:20:20
+        2022-01-01T13:00:00/2022-01-01T14:00:00 listen idiot 1:10:10/2:20:20
         """
     )
     events: list[Event] = timeline.events
 
     assert len(events) == 1
     event: Event = events[0]
-    assert isinstance(event, ListenAudiobookEvent)
+    assert isinstance(event, ListenEvent)
     assert event.interval == Interval(
         start=Timedelta(timedelta(hours=1, minutes=10, seconds=10)),
         end=Timedelta(timedelta(hours=2, minutes=20, seconds=20)),
@@ -176,13 +179,13 @@ def test_short_time() -> None:
         {"idiot": book, "idiot_audio": Audiobook("idiot_audio", book=book)}
     )
     parser.context = Context(current_date=datetime(2022, 1, 2, tzinfo=UTC))
-    parser.parse_command("13:00 audiobook @idiot_audio")
+    parser.parse_command("13:00 listen @idiot_audio")
 
     assert len(timeline) == 1
     event: Event = timeline.events[0]
-    assert isinstance(event, ListenAudiobookEvent)
+    assert isinstance(event, ListenEvent)
 
-    assert event.to_string() == "listen to audiobook Idiot"
+    assert event.to_string() == "listen Idiot"
     assert event.time.start
     assert event.time.start == event.time.end
     assert event.time.start.hour == 13  # noqa: PLR2004
@@ -196,15 +199,15 @@ def test_file() -> None:
         book idiot = Idiot .ru
         audiobook idiot_audio = @idiot
         2000-01-01
-        13:00 audiobook @idiot_audio
+        13:00 listen @idiot_audio
         """
     )
     events: list[Event] = timeline.events
 
     assert len(events) == 1
     event: Event = events[0]
-    assert isinstance(event, ListenAudiobookEvent)
-    assert event.to_string() == "listen to audiobook Idiot"
+    assert isinstance(event, ListenEvent)
+    assert event.to_string() == "listen Idiot"
     assert event.time.start
     assert event.time.start == event.time.end
     assert event.time.start.year == 2000  # noqa: PLR2004
@@ -346,17 +349,17 @@ def test_listen_audiobook_duration() -> None:
         book book_1984 = 1984 .en
         audiobook audio_1984 = @book_1984
         2000-01-01
-        audiobook @audio_1984 1:52:00
+        listen @audio_1984 1:52:00
         """
     )
     events: list[Event] = timeline.events
 
     assert len(events) == 1
     event: Event = events[0]
-    assert isinstance(event, ListenAudiobookEvent)
-    assert event.audiobook
-    assert event.audiobook.book
-    assert event.audiobook.book.title == "1984"
+    assert isinstance(event, ListenEvent)
+    assert isinstance(event.audio, Audiobook)
+    assert event.audio.book
+    assert event.audio.book.title == "1984"
     assert event.duration == Timedelta.from_code("1:52:00")
 
 
@@ -382,16 +385,16 @@ def test_podcast_by_reference() -> None:
         """
         podcast podcast_es = \"My Podcast\" .es
         2000-01-01
-        podcast @podcast_es e74 07:30
+        listen @podcast_es e74 07:30
         """
     )
     events: list[Event] = timeline.events
 
     assert len(events) == 1
     event: Event = events[0]
-    assert isinstance(event, ListenPodcastEvent)
-    assert event.podcast
-    assert event.podcast.language == Language("es")
+    assert isinstance(event, ListenEvent)
+    assert isinstance(event.audio, Podcast)
+    assert event.get_language() == Language("es")
     assert event.episode == "74"
     assert event.duration == Timedelta.from_code("07:30")
 
@@ -768,3 +771,46 @@ def test_object_argument_type() -> None:
             cook @alice
             """
         )
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "listen @inner_french s2 e5 10:00/20:00 using @podcasts x1.5",
+        "listen @idiot_audio 1:52:00 10/20% x2.0 part: 38",
+        "listen 20:00 .de using @chatgpt",
+        'listen "Some talk" 03:40 .de',
+    ],
+)
+def test_listen_round_trip(command: str) -> None:
+    """Listen event writes back arguments of podcasts and audiobooks."""
+    timeline: Timeline = parse(
+        'podcast inner_french = "Inner French" .fr\n'
+        "book idiot = Idiot .ru\n"
+        "audiobook idiot_audio = @idiot\n"
+        "service podcasts = Podcasts\n"
+        "service chatgpt = ChatGPT\n"
+        f"2000-01-01\n{command}"
+    )
+    assert timeline.events[0].to_command() == command
+
+
+def test_listen_language() -> None:
+    """Language comes from the event, the podcast, or the audiobook text."""
+    timeline: Timeline = parse(
+        'podcast inner_french = "Inner French" .fr\n'
+        "book idiot = Idiot .ru\n"
+        "audiobook idiot_audio = @idiot\n"
+        "2000-01-01\n"
+        "listen @inner_french e1\n"
+        "listen @idiot_audio 10:00\n"
+        "listen .hy 05:10"
+    )
+    languages = [x.get_language() for x in timeline.events]  # type: ignore[attr-defined]
+    assert languages == [Language("fr"), Language("ru"), Language("hy")]
+
+
+def test_listen_wrong_object() -> None:
+    """Listen event accepts only audio."""
+    with pytest.raises(ChronicleObjectTypeError, match="expected `Audio`"):
+        parse("book idiot = Idiot\n2000-01-01\nlisten @idiot")
