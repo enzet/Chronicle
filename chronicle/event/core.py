@@ -14,6 +14,7 @@ from chronicle.errors import (
     ChronicleArgumentError,
     ChronicleObjectNotFoundError,
 )
+from chronicle.keys import format_value
 from chronicle.objects.core import Objects, camel_to_snake
 from chronicle.summary.core import Summary
 from chronicle.time import Time, Timedelta
@@ -55,6 +56,9 @@ class Event:
 
     recurrence: Recurrence | None = None
     """How often the task or the planned event repeats: `every: 1d`."""
+
+    fields: dict[str, Any] = field(default_factory=dict)
+    """Values of user-defined keys, see `chronicle.keys`."""
 
     def __post_init__(self) -> None:
         assert self.time
@@ -140,6 +144,8 @@ class Event:
     def to_command(self) -> str:
         """Get command representation of an event, without time."""
         command: str = self.arguments.to_command(self)
+        for name, value in self.fields.items():
+            command += f" {name}: {format_value(value)}"
         if self.recurrence:
             command += " " + self.recurrence.to_command()
         if self.comment:

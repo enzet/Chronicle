@@ -18,6 +18,7 @@ import re
 from typing import TYPE_CHECKING
 
 from chronicle.errors import ChronicleValueError
+from chronicle.keys import is_key_token
 from chronicle.tokens import (
     CONTINUATION_MARK,
     is_continued,
@@ -70,7 +71,9 @@ def _get_units(tokens: list[str], prefixes: set[str]) -> list[str]:
     units: list[str] = []
     index: int = 0
     while index < len(tokens):
-        if tokens[index] in prefixes and index + 1 < len(tokens):
+        token: str = tokens[index]
+        is_prefix: bool = token in prefixes or is_key_token(token)
+        if is_prefix and index + 1 < len(tokens):
             units.append(f"{tokens[index]} {tokens[index + 1]}")
             index += 2
         else:

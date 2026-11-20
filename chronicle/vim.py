@@ -30,7 +30,7 @@ QUOTED_PATTERN: str = r'"%([^"\\]|\\.)*"'
 
 COMMON_CONTAINS: str = (
     "chronicleString,chronicleVariable,chronicleTask,chronicleTag,"
-    "chronicleLink,chronicleComment,chronicleContinuation,chronicleRecurrence"
+    "chronicleLink,chronicleComment,chronicleContinuation,chronicleKey"
 )
 """Groups that may appear in any event or object line."""
 

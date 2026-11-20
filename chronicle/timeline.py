@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from re import Pattern
 from re import compile as re_compile
+from typing import Any
 
 from rich import box
 from rich.table import Table
@@ -23,6 +24,7 @@ from chronicle.event.core import Event
 from chronicle.event.place import PlaceEvent
 from chronicle.event.sport import MoveEvent, SportEvent
 from chronicle.event.transport import TransportEvent
+from chronicle.keys import KEY_DECLARATION, extract_fields
 from chronicle.objects.clothes import Clothes
 from chronicle.objects.core import Medication, Objects, Thing
 from chronicle.summary.core import Summary
@@ -177,12 +179,22 @@ class Timeline:
             raise ChronicleValueError(message)
 
         if prefix in self.prefix_to_class:
+            class_: type[Event] = self.prefix_to_class[prefix]
             recurrence: Recurrence | None
             recurrence, parameters = extract_recurrence(parameters)
-            event: Event = self.prefix_to_class[prefix].parse_command(
+            fields: dict[str, Any]
+            try:
+                fields, parameters = extract_fields(
+                    parameters, class_, prefix, self.objects
+                )
+            except ChronicleArgumentError as error:
+                message = f"Cannot parse command `{command}`: {error}"
+                raise ChronicleArgumentError(message) from error
+            event: Event = class_.parse_command(
                 time, command, parameters, self.objects, path, line_number
             )
             event.recurrence = recurrence
+            event.fields = fields
             event.is_task = is_task
             event.is_planned = is_planned or is_scheduled
             event.comment = comment
@@ -684,6 +696,18 @@ class CommandParser:
             tokens = tokens[1:]
             if not tokens:
                 return
+
+        if tokens[0] == KEY_DECLARATION:
+            # Declaration of a user-defined key: `key mood = integer for feel`.
+            self.timeline.objects.keys.declare(
+                tokens,
+                {
+                    **self.timeline.prefix_to_class,
+                    **self.timeline.objects.prefix_to_class,
+                },
+                self.timeline.objects.prefix_to_class.keys(),
+            )
+            return
 
         if tokens[0] == "alias" and len(tokens) >= 4 and tokens[2] == "=":  # noqa: PLR2004
             # Store alias definition: alias <name> = <expansion>

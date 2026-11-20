@@ -16,8 +16,8 @@ hi def link chronicleString String
 hi def link chronicleTag chronicleEventValue
 hi def link chronicleAlias chronicleEventType
 hi def link chronicleContinuation Special
-hi def link chronicleRecurrence Prefix
-hi def link chronicleRecurrenceValue chroniclePrefixValue
+hi def link chronicleKey Prefix
+hi def link chronicleKeyValue chroniclePrefixValue
 hi Prefix guifg=gray gui=italic
 
 " Time: moment or interval, start or end of interval may be omitted, e.g.
@@ -35,14 +35,19 @@ syntax match chronicleTag /\v(\S)@<!![0-9a-z_,-]+(\S)@!/ contained
 syntax match chronicleLink /\vhttps?:\/\/\S+/ contained
 syntax match chronicleComment /\v(\S)@<!--(\S)@!.*/
 syntax match chronicleContinuation /\v\\\s*$/ contained
-" Recurrence of any event: `every: 1d`.
-syntax match chronicleRecurrence /\v(\S)@<!every:(\S)@!/ contained nextgroup=chronicleRecurrenceValue skipwhite
-syntax match chronicleRecurrenceValue /\v\S+/ contained
+" Keys of any event: recurrence `every: 1d` and user-defined keys `mood: 4`.
+" Built-in prefixes of events are defined later, so they win.
+syntax match chronicleKey /\v(\S)@<![a-z_][a-z0-9_]*:(\S)@!/ contained nextgroup=chronicleKeyValue skipwhite
+syntax match chronicleKeyValue /\v"%([^"\\]|\\.)*"|\S+/ contained
 " A record continues on the next line if the line ends with `\`.
 syntax sync linecont /\v\\\s*$/
 syntax sync minlines=10
 
 " Alias definition: `alias <name> = <expansion>`.
+
+" Key declaration: `key <name> = <type> for <event or object types>`.
+
+syntax region chronicleKeyLine matchgroup=chronicleAlias start=/\v^\s*key(\S)@!/ end=/\v%(\\\s*)@<!$/ contains=chronicleComment,chronicleContinuation
 
 syntax region chronicleAliasLine matchgroup=chronicleAlias start=/\v^\s*alias(\S)@!/ end=/\v%(\\\s*)@<!$/ contains=chronicleString,chronicleVariable,chronicleComment,chronicleContinuation
 

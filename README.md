@@ -77,6 +77,25 @@ Any task or planned event may repeat: `every: <period>`.
 The next occurrence is counted from the date of the task, not from the date it
 was done.
 
+### Keys
+
+Events and objects have built-in keys, like `carbs:` of `eat`. Other keys
+should be declared before they are used:
+
+<pre><code>key mood = integer for sleep, walk
+key size = text for clothes, shoes
+key mentor = @person for learn
+key note = text for any
+
+<b>walk</b> 5km mood: 4 note: "nice weather"</code></pre>
+
+Types are `text`, `number`, `integer`, `date`, `duration`, and object
+references like `@person`. A key declared for a type also works for its
+subtypes, e.g. `clothes` for `coat`. An undeclared key is an error, with a
+suggestion if it looks like a typo of a known key. If a declared key becomes
+built-in in a later version of Chronicle, the declaration is still used, and a
+warning is shown.
+
 ### Objects
 
 Define reusable objects to simplify your entries:

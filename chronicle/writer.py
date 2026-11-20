@@ -5,6 +5,7 @@ from dataclasses import fields
 from datetime import date, datetime, timedelta
 
 from chronicle.event.core import Event
+from chronicle.keys import KeyDefinition
 from chronicle.objects.core import Object
 from chronicle.time import Moment, Time
 
@@ -121,6 +122,8 @@ def get_references(object_: Object) -> list[Object]:
     for field in fields(object_):
         value: object = getattr(object_, field.name)
         values: list = value if isinstance(value, list) else [value]
+        if isinstance(value, dict):
+            values = list(value.values())
         references += [x for x in values if isinstance(x, Object)]
     return references
 
@@ -153,16 +156,22 @@ def write_chronicle(
     events: Iterable[Event],
     notes: Iterable[str] = (),
     header: str | None = None,
+    keys: Iterable[KeyDefinition] = (),
 ) -> str:
     """Get Chronicle file text with objects and events.
 
-    Objects are declared first.  Events are sorted by time and grouped by days,
-    each day starts with a date header.  Notes are written as comments.
+    Keys and objects are declared first.  Events are sorted by time and
+    grouped by days, each day starts with a date header.  Notes are written as
+    comments.
     """
     lines: list[str] = []
     if header:
         lines += [f"-- {line}".rstrip() for line in header.split("\n")]
         lines.append("")
+
+    key_lines: list[str] = [x.to_command() for x in keys]
+    if key_lines:
+        lines += [*key_lines, ""]
 
     object_lines: list[str] = [
         get_object_command(x) for x in sort_objects(objects)

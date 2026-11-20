@@ -6,7 +6,7 @@ import re
 import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import ClassVar, Self, override
+from typing import Any, ClassVar, Self, override
 
 from colour import Color
 
@@ -18,6 +18,7 @@ from chronicle.errors import (
     ChronicleParseError,
     ChronicleUnknownTypeError,
 )
+from chronicle.keys import Keys, extract_fields, format_value
 from chronicle.time import Moment, Timedelta
 from chronicle.util import unwrap_language
 from chronicle.value import (
@@ -91,6 +92,9 @@ class Object:
     tags: set[str] = field(default_factory=set)
     """Set of user defined string tags."""
 
+    fields: dict[str, Any] = field(default_factory=dict)
+    """Values of user-defined keys, see `chronicle.keys`."""
+
     prefix: ClassVar[str | None] = None
     """Prefix for the object."""
 
@@ -146,7 +150,10 @@ class Object:
 
     def to_command(self) -> str:
         """Get command representation of an object."""
-        return self.arguments.to_object_command(self)
+        command: str = self.arguments.to_object_command(self)
+        for name, value in self.fields.items():
+            command += f" {name}: {format_value(value)}"
+        return command
 
     @classmethod
     def get_vim_syntax(cls) -> str:
@@ -919,6 +926,9 @@ class Objects:
         self.prefix_to_class: dict[str, type[Object]] = {}
         """Prefixes to classes."""
 
+        self.keys: Keys = Keys()
+        """Declarations of user-defined keys of events and objects."""
+
         classes: list = Objects.get_classes(Object)
         for class_ in classes:
             for prefix in class_.arguments.prefixes:
@@ -971,13 +981,17 @@ class Objects:
 
         object_class: type[Object] = self.prefix_to_class[prefix]
         try:
-            data = object_class.arguments.parse(tokens[3:], self)
+            fields, arguments = extract_fields(
+                tokens[3:], object_class, prefix, self
+            )
+            data = object_class.arguments.parse(arguments, self)
         except ChronicleArgumentError as error:
             message = f"Error parsing command `{command}`: {error}."
             raise ChronicleParseError(message) from error
 
         # Create new object.
         new_object = object_class(id_, **data)
+        new_object.fields = fields
 
         # Register new object.
         self.objects[id_] = new_object

@@ -166,7 +166,11 @@ def get_textmate_grammar(
                     "name": "punctuation.separator.continuation.chronicle",
                 },
                 {
-                    "match": rf"{WORD_START}(every:){WORD_END}(?:\s+(\S+))?",
+                    # Recurrence and user-defined keys of any event.
+                    "match": (
+                        rf"{WORD_START}([a-z_][a-z0-9_]*:){WORD_END}"
+                        rf"(?:\s+({QUOTED_PATTERN}|\S+))?"
+                    ),
                     "captures": {
                         "1": {"name": "storage.modifier.prefix.chronicle"},
                         "2": {"name": "variable.parameter.chronicle"},
@@ -197,6 +201,16 @@ def get_textmate_grammar(
                 "1": {"name": "markup.heading.date.chronicle"},
                 "2": {"name": "markup.heading.weekday.chronicle"},
             },
+        },
+        {
+            "begin": r"^\s*(key)\s+(\S+)\s+(=)(?=\s|$)",
+            "end": RECORD_END,
+            "beginCaptures": {
+                "1": {"name": "keyword.other.key.chronicle"},
+                "2": {"name": "entity.name.function.key.chronicle"},
+                "3": {"name": "keyword.operator.assignment.chronicle"},
+            },
+            "patterns": [{"include": "#comment"}],
         },
         {
             "begin": r"^\s*(alias)\s+(\S+)\s+(=)(?=\s|$)",
