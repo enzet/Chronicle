@@ -154,9 +154,8 @@ class TrainEvent(TransportEvent):
         .add(
             Argument(
                 "seat",
-                patterns=[re.compile(r"s(\d+[A-Za-z]?)")],
-                extractors=[lambda groups: groups(1)],
-                command_printer=lambda x: f"s{x}",
+                prefix="seat:",
+                command_printer=lambda x: f"seat: {x}",
             )
         )
     )

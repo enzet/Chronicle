@@ -270,7 +270,7 @@ def test_object_book() -> None:
     """Test book definition."""
 
     timeline: Timeline = parse(
-        'book @ni_eve = "Ni d’Ève ni d’Adame" .fr 186p Q1996380 /fiction'
+        'book @ni_eve = "Ni d’Ève ni d’Adame" .fr 186p Q1996380 ~fiction'
     )
     objects: dict[str, Object] = timeline.objects.objects
 
@@ -308,7 +308,7 @@ def test_event_learn_complex_duration() -> None:
         """
         service @duolingo = Duolingo
         2000-01-01
-        learn /language/de using @duolingo 2:35,4:55
+        learn ~language/de using @duolingo 2:35,4:55
         """
     )
     events: list[Event] = timeline.events
@@ -326,7 +326,7 @@ def test_event_learn_unknown_duration() -> None:
         """
         service @duolingo = Duolingo
         2000-01-01
-        learn /language/de using @duolingo 2:00,?,4:00
+        learn ~language/de using @duolingo 2:00,?,4:00
         """
     )
     events: list[Event] = timeline.events

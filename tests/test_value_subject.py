@@ -1,6 +1,6 @@
 """Tests for Subject value type."""
 
-from chronicle.value import Language, Subject
+from chronicle.value import SUBJECT_PATTERN, Language, Subject
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
@@ -73,12 +73,26 @@ def test_subject_get_language_returns_none_no_code() -> None:
 
 
 def test_subject_to_string() -> None:
-    """`to_string` joins segments with "/"."""
-    assert Subject(["language", "en"]).to_string() == "/language/en"
-    assert Subject(["fiction"]).to_string() == "/fiction"
+    """`to_string` starts with `~` and joins segments with "/"."""
+    assert Subject(["language", "en"]).to_string() == "~language/en"
+    assert Subject(["fiction"]).to_string() == "~fiction"
 
 
 def test_subject_hash_deduplication() -> None:
     """Equal `Subject` objects hash to the same value."""
     subjects = {Subject(["language", "en"]), Subject(["language", "en"])}
     assert len(subjects) == 1
+
+
+def test_subject_from_string_with_tilde() -> None:
+    """`from_string` accepts the `~` form used in Chronicle files."""
+    assert Subject.from_string("~language/en").subject == ["language", "en"]
+
+
+def test_subject_pattern() -> None:
+    """Subject in a command starts with `~`; `/` is not a subject anymore."""
+    assert Subject.from_string("~fiction/mystery") == Subject(
+        ["fiction", "mystery"]
+    )
+    assert SUBJECT_PATTERN.fullmatch("~language/de")
+    assert not SUBJECT_PATTERN.fullmatch("/language/de")

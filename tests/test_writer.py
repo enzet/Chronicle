@@ -35,7 +35,7 @@ COMMANDS: list[str] = [
     "watch @x episode: Pilot tt0103064 year: 1991",
     "podcast @p e3 using @podcasts x1.5",
     "audiobook @a 10/20% using @s x1.25 part: 3",
-    "read @b .ru 10/20/300fip /fiction",
+    "read @b .ru 10/20/300fip ~fiction",
     "read @b 5scr",
     "read @b .en 1/3x3p",
     "call to Alice camera using @telegram",
@@ -53,7 +53,7 @@ COMMANDS: list[str] = [
     "discuss plans with Alice",
     'stretch "bird dogs" 15',
     "metro @a/@b transit",
-    "train 106 @a/@b c3 s52",
+    "train 106 @a/@b c3 seat: 52",
     "weight 54.3kg",
     "eat banana carbs: 34 protein: 2 saturated_fat: 0.5"
     " dairy_saturated_fat: 0.1 fiber: 3 sugar: 18 added_sugar: 1 fe: 0.3"

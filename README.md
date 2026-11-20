@@ -78,7 +78,7 @@ Date entries help organize your journal chronologically:
 
 ### Chronicle file
 
-<pre><code><b>book</b> @<u>dune</u> = <i>Dune</i> by <i>Frank Herbert</i> .en /fiction 896p
+<pre><code><b>book</b> @<u>dune</u> = <i>Dune</i> by <i>Frank Herbert</i> .en ~fiction 896p
 <b>podcast</b> @<u>inner_french</u> = <i>Inner French Podcast</i> .fr
 
 <b>2000-01-01</b>
@@ -282,7 +282,7 @@ event and object type appended.
 | Object references | `@inner_french` |
 | Languages | `.fr`, `.en` |
 | Tags | `!work`, `!every_day` |
-| Subjects | `/fiction`, `/language/de` |
+| Subjects | `~fiction`, `~language/de` |
 | Intervals and durations | `10:00/45:00`, `1:52:00` |
 | Season and episode numbers | `s2`, `e15` |
 | URLs | `https://...` |

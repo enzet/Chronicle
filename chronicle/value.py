@@ -64,7 +64,7 @@ WRITING_SYSTEM_NAMES = {
 MAX_PERCENT: float = 100.0
 SECONDS_IN_DAY: float = 24.0 * 3600.0
 
-SUBJECT_PATTERN = re.compile(r"\/(?P<subjects>[a-z0-9_/]+)")
+SUBJECT_PATTERN = re.compile(r"~(?P<subjects>[a-z0-9_/]+)")
 
 
 @dataclass
@@ -240,16 +240,20 @@ class Subject(Value):
         return hash("/".join(self.subject))
 
     def to_string(self) -> str:
-        """Get string representation of the subject."""
-        return "/" + "/".join(self.subject)
+        """Get string representation of the subject, e.g. `~language/fr`."""
+        return "~" + "/".join(self.subject)
 
     def to_command(self) -> str:
-        """Get command representation, e.g. `/language/fr`."""
+        """Get command representation, e.g. `~language/fr`."""
         return self.to_string()
 
     @classmethod
     def from_string(cls, string: str) -> Self:
-        return cls(string.removeprefix("/").split("/"))
+        """Create subject from `~language/fr` or `/language/fr`.
+
+        The latter form is used by importers.
+        """
+        return cls(string.lstrip("~/").split("/"))
 
 
 @dataclass
