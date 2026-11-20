@@ -134,7 +134,6 @@ class Arguments:
         self.command: str = command
         self.arguments: list[Argument] = []
         self.main_argument: Argument | None = None
-        self.class_argument_names: list[str] = []
 
     def parse(self, tokens: list[str], objects: Objects) -> dict[str, Any]:
         """Parse arguments from command tokens.
@@ -325,12 +324,6 @@ class Arguments:
                 # prefix token; use the class constructor as loader.
                 argument.loader = lambda v, _, cls=class_: cls(float(v))
 
-        # Only add to class_argument_names when the class has its own Vim
-        # syntax group (i.e. it has patterns). Prefix-only classes are handled
-        # via the {Name}Prefix / {Name}PrefixValue mechanism instead.
-        if argument.patterns:
-            self.class_argument_names.append(class_.__name__)
-
         self.arguments.append(argument)
 
         return self
@@ -414,10 +407,6 @@ class Arguments:
                 if string:
                     text += " " + string
         return text
-
-    def get_vim_syntax(self) -> str:
-        """Get syntax of arguments in Vim format."""
-        return ",".join(self.class_argument_names)
 
     @staticmethod
     def _value_to_command_string(argument: Argument, v: Any) -> str:

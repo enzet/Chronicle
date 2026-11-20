@@ -4,7 +4,6 @@ This file describes events and some common attributes that events may have.
 """
 
 import logging
-import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,6 +18,7 @@ from chronicle.objects.core import Objects, camel_to_snake
 from chronicle.summary.core import Summary
 from chronicle.time import Time, Timedelta
 from chronicle.value import Interval, Tags
+from chronicle.vim import get_event_syntax
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
@@ -98,60 +98,7 @@ class Event:
     @classmethod
     def get_vim_syntax(cls) -> str:
         """Get syntax definition of the event in Vim format."""
-        name: str = cls.__name__.removesuffix("Event")
-
-        prefix: str = name[0].lower()
-        for c in name[1:]:
-            prefix += ("_" + c.lower()) if "A" <= c <= "Z" else c
-
-        class_arguments: str = cls.arguments.get_vim_syntax()
-
-        syntax: str = f"highlight link {name}Arguments chronicleEventValue\n"
-
-        prefix_args = [a for a in cls.arguments.arguments if a.prefix]
-        if prefix_args:
-            syntax += f"highlight link {name}Prefix Prefix\n"
-            syntax += f"highlight link {name}PrefixValue chroniclePrefixValue\n"
-            syntax += f"syntax match {name}PrefixValue /\\v\\S+/ contained\n"
-
-        for argument in cls.arguments.arguments:
-            if argument.prefix:
-                syntax += (
-                    f"syntax match {name}Prefix"
-                    f" /\\v{argument.prefix}/ contained"
-                    f" nextgroup={name}PrefixValue skipwhite\n"
-                )
-            if not argument.patterns:
-                continue
-            for pattern in argument.patterns:
-                pattern_text: str = pattern.pattern
-                pattern_text = re.sub(r"(?<!\\)/", r"\\/", pattern_text)
-                pattern_text = re.sub(r"\?P<.*?>", "", pattern_text)
-                pattern_text = pattern_text.replace("%", "[%]")
-                pattern_text = pattern_text.replace("@", "[@]")
-                pattern_text = pattern_text.replace("(?:", "%(")
-
-                syntax += (
-                    f"syntax match {name}Arguments"
-                    f" /\\v{pattern_text}/ contained\n"
-                )
-
-        contains_extra = (f",{name}Prefix" if prefix_args else "") + (
-            ("," + class_arguments) if class_arguments else ""
-        )
-        syntax += (
-            f"syntax region {name}Line"
-            " matchgroup=TypeFormat"
-            f" start=/{prefix}\\s*/"
-            " end=/$/"
-            f" contains={name}Arguments,"
-            "chronicleVariable,"
-            "chronicleTask,"
-            "chronicleLink,"
-            "chronicleComment,"
-            "Tag" + contains_extra + "\n"
-        )
-        return syntax
+        return get_event_syntax(cls)
 
     def register_summary(
         self, summary: Summary, ratio: float = 1.0, *, is_main: bool = True

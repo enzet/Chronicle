@@ -1,154 +1,160 @@
 """Tests for Vim syntax generation."""
 
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from chronicle.event.art import ListenPodcastEvent
+from chronicle.event.common import CleanEvent
 from chronicle.event.sport import RunEvent
 from chronicle.objects.core import Book, Mountain, Place, Project, Thing
+from chronicle.timeline import Timeline
+from chronicle.vim import get_vim_syntax, python_pattern_to_vim
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
 
-
-# Object.get_vim_syntax — structure.
-
-
-def test_object_vim_syntax_highlight_link() -> None:
-    """`get_vim_syntax` emits a `highlight link` for the class."""
-    assert "highlight link BookArguments" in Book.get_vim_syntax()
+HEADER_PATH: Path = (
+    Path(__file__).parent.parent / "syntax" / "chronicle_header.vim"
+)
 
 
-def test_object_vim_syntax_region() -> None:
-    """`get_vim_syntax` emits a `syntax region` for the class."""
-    assert "syntax region BookLine" in Book.get_vim_syntax()
+def _full_syntax() -> str:
+    """Get the whole syntax file for all known events and objects."""
+    timeline: Timeline = Timeline()
+    return get_vim_syntax(
+        HEADER_PATH.read_text(),
+        timeline.prefix_to_class.values(),
+        timeline.objects.prefix_to_class.values(),
+    )
 
 
-def test_object_vim_syntax_region_start_prefix() -> None:
-    """The region `start=` pattern uses the snake_case class prefix."""
-    assert "start=/book" in Book.get_vim_syntax()
+# Pattern conversion.
 
 
-def test_object_vim_syntax_region_end() -> None:
-    """The region ends at end of line."""
-    assert "end=/$/" in Book.get_vim_syntax()
+def test_pattern_named_groups_stripped() -> None:
+    """All named groups are stripped, literal parts between them survive."""
+    pattern: str = python_pattern_to_vim(
+        r"osm:(?P<type>[a-z]+)/(?P<id>\d+)/(?P<version>\d+)"
+    )
+    assert pattern == r"osm:%([a-z]+)\/%(\d+)\/%(\d+)"
 
 
-# Object.get_vim_syntax — patterns.
+def test_pattern_groups_non_capturing() -> None:
+    """Groups are non-capturing: Vim allows only 9 capturing groups."""
+    assert python_pattern_to_vim(r"(\d+(?:\.\d+)?)kg") == r"%(\d+%(\.\d+)?)kg"
 
 
-def test_object_vim_syntax_pattern_match_line() -> None:
-    """`get_vim_syntax` emits a `syntax match` for pattern arguments."""
-    # Mountain has a height pattern: (\d+(\.\d+)?)m
-    syntax = Mountain.get_vim_syntax()
-    assert "syntax match MountainArguments" in syntax
+def test_pattern_special_characters_escaped() -> None:
+    """Characters special in very magic mode are escaped."""
+    assert python_pattern_to_vim(r"(@[a-z]+)%") == r"%(\@[a-z]+)\%"
 
 
-def test_object_vim_syntax_pattern_very_magic() -> None:
-    r"""Pattern arguments use Vim's \v (very magic) flag."""
-    syntax = Mountain.get_vim_syntax()
-    assert r"/\v" in syntax
+def test_pattern_anchors_stripped() -> None:
+    """Line anchors are removed: patterns are matched inside a line."""
+    assert python_pattern_to_vim("^(S|M|L)$") == "%(S|M|L)"
 
 
-def test_object_vim_syntax_pattern_contained() -> None:
-    """Pattern `syntax match` lines include `contained`."""
-    syntax = Mountain.get_vim_syntax()
-    assert "contained" in syntax
+# Events.
 
 
-# Object.get_vim_syntax — named group stripping.
+def test_event_region() -> None:
+    """Event region starts with the event type as a whole word."""
+    syntax: str = RunEvent.get_vim_syntax()
+    assert "highlight link RunArguments chronicleEventValue" in syntax
+    assert r"syntax region RunLine matchgroup=TypeFormat start=/\v<run>/" in (
+        syntax
+    )
+    assert "end=/$/" in syntax
 
 
-def test_object_vim_syntax_single_named_group_stripped() -> None:
-    """A single named group `(?P<name>...)` is stripped from the pattern."""
-    # Project uses ProgrammingLanguage whose pattern is `\.(?P<code>[a-z]+)`.
-    syntax = Project.get_vim_syntax()
+def test_event_region_all_prefixes() -> None:
+    """Region starts with any prefix of the class, not the class name."""
+    assert r"start=/\v<podcast>/" in ListenPodcastEvent.get_vim_syntax()
+    assert r"start=/\v<%(clean|wash)>/" in CleanEvent.get_vim_syntax()
+
+
+def test_event_pattern() -> None:
+    """Argument patterns are whole tokens in very magic mode."""
+    syntax: str = RunEvent.get_vim_syntax()
     assert "?P<" not in syntax
+    assert re.search(r"syntax match RunArguments /\\v%\(\\S\)@<!.*km", syntax)
 
 
-def test_object_vim_syntax_multiple_named_groups_all_stripped() -> None:
-    r"""All named groups in a multi-group pattern are independently stripped.
-
-    The OSM pattern has three named groups:
-    `osm:(?P<type>[a-z]+)/(?P<id>\d+)/(?P<version>\d+)`
-
-    After stripping it should become `osm:([a-z]+)/(\d+)/(\d+)`.
-    The greedy `.*` in the current substitution matches from the first
-    `?P<` to the *last* `>` in the string, collapsing all three groups
-    into one and discarding the literal parts between them.
-    Forward slashes between groups must also survive and be escaped as `\/`.
-    """
-    syntax = Place.get_vim_syntax()
-    assert "?P<" not in syntax
-    # The literal prefix, first capture group, and escaped slashes must survive.
-    assert "osm:([a-z]+" in syntax
-    assert r"\/" in syntax
+def test_event_contains_strings() -> None:
+    """Event lines contain quoted strings, so that their content is literal."""
+    assert "chronicleString" in RunEvent.get_vim_syntax()
 
 
-# Object.get_vim_syntax — prefix arguments.
+# Objects.
 
 
-def test_object_vim_syntax_prefix_highlight_link() -> None:
-    """`get_vim_syntax` emits `highlight link` for prefix arguments."""
-    syntax = Thing.get_vim_syntax()
-    assert "highlight link ThingPrefix Prefix" in syntax
-    assert "highlight link ThingPrefixValue chronicleEventValue" in syntax
+def test_object_region() -> None:
+    """Object region starts with a declaration: `book @id =`."""
+    syntax: str = Book.get_vim_syntax()
+    assert "highlight link BookObjectArguments chronicleEventValue" in syntax
+    assert r"start=/\v^\s*\zsbook\ze\s+\@?\w+\s+\=" in syntax
 
 
-def test_object_vim_syntax_no_prefix_highlight_link_when_no_prefix_args() -> (
-    None
-):
-    """`get_vim_syntax` does not emit prefix highlights if no prefix args."""
-    assert "highlight link BookPrefix" not in Book.get_vim_syntax()
+def test_object_pattern() -> None:
+    """Object argument patterns are generated."""
+    assert "syntax match MountainObjectArguments" in Mountain.get_vim_syntax()
+    assert "?P<" not in Project.get_vim_syntax()
+    assert "osm:%([a-z]+)" in Place.get_vim_syntax()
 
 
-def test_object_vim_syntax_prefix_nextgroup() -> None:
-    """`get_vim_syntax` emits `nextgroup` on prefix matches."""
-    assert "nextgroup=ThingPrefixValue" in Thing.get_vim_syntax()
+def test_object_prefix() -> None:
+    """Prefix words are followed by prefix values."""
+    syntax: str = Thing.get_vim_syntax()
+    assert "highlight link ThingObjectPrefix Prefix" in syntax
+    assert "highlight link ThingObjectPrefixValue chronicleEventValue" in syntax
+    assert "syntax match ThingObjectPrefixValue" in syntax
+    assert "nextgroup=ThingObjectPrefixValue" in syntax
 
 
-def test_object_vim_syntax_prefix_value_match() -> None:
-    """`get_vim_syntax` emits a `PrefixValue` match for prefix arguments."""
-    assert "syntax match ThingPrefixValue" in Thing.get_vim_syntax()
+def test_object_no_prefix() -> None:
+    """No prefix groups if there are no prefix arguments."""
+    assert "BookObjectPrefix" not in Book.get_vim_syntax()
 
 
-# Event.get_vim_syntax — structure.
+# Whole file.
 
 
-def test_event_vim_syntax_strips_event_suffix() -> None:
-    """`get_vim_syntax` removes the `Event` suffix from the class name."""
-    syntax = RunEvent.get_vim_syntax()
-    assert "syntax region RunLine" in syntax
+def test_no_duplicate_regions() -> None:
+    """Each region is defined once, events and objects do not share groups."""
+    regions: list[str] = re.findall(
+        r"^syntax region (\w+)", _full_syntax(), re.MULTILINE
+    )
+    assert len(regions) == len(set(regions))
 
 
-def test_event_vim_syntax_highlight_link() -> None:
-    """`get_vim_syntax` emits a `highlight link` for event arguments."""
-    assert "highlight link RunArguments" in RunEvent.get_vim_syntax()
+def test_current_syntax_set() -> None:
+    """The file sets `b:current_syntax`."""
+    assert _full_syntax().endswith('let b:current_syntax = "chronicle"\n')
 
 
-def test_event_vim_syntax_region_start_prefix() -> None:
-    """The event region `start=` uses the snake_case prefix `run`."""
-    assert "start=/run" in RunEvent.get_vim_syntax()
-
-
-def test_event_vim_syntax_region_end() -> None:
-    """The event region ends at end of line."""
-    assert "end=/$/" in RunEvent.get_vim_syntax()
-
-
-# Event.get_vim_syntax — known bugs.
-
-
-def test_event_vim_syntax_pattern_very_magic() -> None:
-    r"""Event pattern arguments should use Vim's \v (very magic) flag.
-
-    `RunEvent` uses `Distance` whose patterns contain `(`, `)`, `+`
-    and `?` — all of which require `\v` to work as regex operators in Vim.
-    Without `\v` they are treated as literal characters.
-    """
-    assert r"/\v" in RunEvent.get_vim_syntax()
-
-
-def test_event_vim_syntax_named_groups_stripped() -> None:
-    """Named groups must be stripped from event patterns.
-
-    `RunEvent` uses `Distance` whose patterns contain `(?P<v>...)`.
-    Vim does not understand Python named-group syntax and raises E866/E871.
-    """
-    assert "?P<" not in RunEvent.get_vim_syntax()
+@pytest.mark.skipif(shutil.which("vim") is None, reason="Vim is not installed")
+def test_vim_loads_syntax(tmp_path: Path) -> None:
+    """Vim loads the syntax file without errors."""
+    syntax_path: Path = tmp_path / "chronicle.vim"
+    syntax_path.write_text(_full_syntax())
+    result_path: Path = tmp_path / "result.txt"
+    command: str = (
+        f"try | source {syntax_path}"
+        f" | call writefile(['OK'], '{result_path}')"
+        f" | catch | call writefile([v:exception], '{result_path}')"
+        " | endtry"
+    )
+    subprocess.run(
+        [
+            *("vim", "-N", "-u", "NONE", "-i", "NONE", "-es"),
+            *("-c", "syntax on", "-c", command, "-c", "qa!"),
+        ],
+        stdin=subprocess.DEVNULL,
+        check=False,
+        timeout=60,
+    )
+    assert result_path.read_text().strip() == "OK"

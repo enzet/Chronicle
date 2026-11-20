@@ -51,6 +51,7 @@ from chronicle.value import (
     WikidataId,
     Zinc,
 )
+from chronicle.vim import get_object_syntax
 from chronicle.wikidata import (
     Property,
     WikidataItem,
@@ -150,54 +151,7 @@ class Object:
     @classmethod
     def get_vim_syntax(cls) -> str:
         """Get syntax definition of the object in Vim format."""
-        name: str = cls.__name__.removesuffix("Event")
-
-        prefix: str = name[0].lower()
-        for c in name[1:]:
-            prefix += ("_" + c.lower()) if "A" <= c <= "Z" else c
-
-        syntax: str = f"highlight link {name}Arguments chronicleEventValue\n"
-
-        prefix_args = [a for a in cls.arguments.arguments if a.prefix]
-        if prefix_args:
-            syntax += f"highlight link {name}Prefix Prefix\n"
-            syntax += f"highlight link {name}PrefixValue chronicleEventValue\n"
-            syntax += f"syntax match {name}PrefixValue /\\v\\S+/ contained\n"
-
-        for argument in cls.arguments.arguments:
-            if argument.patterns:
-                for pattern in argument.patterns:
-                    pattern_text: str = pattern.pattern
-                    pattern_text = re.sub(r"(?<!\\)/", r"\\/", pattern_text)
-                    pattern_text = re.sub(r"\?P<.*?>", "", pattern_text)
-                    pattern_text = pattern_text.replace("%", "[%]")
-                    pattern_text = pattern_text.replace("@", "[@]")
-                    pattern_text = pattern_text.replace("(?:", "%(")
-
-                    syntax += (
-                        f"syntax match {name}Arguments "
-                        f"/\\v{pattern_text}/ contained"
-                        "\n"
-                    )
-            if argument.prefix:
-                syntax += (
-                    f"syntax match {name}Prefix "
-                    f"/\\v{argument.prefix}/ contained"
-                    f" nextgroup={name}PrefixValue skipwhite"
-                    "\n"
-                )
-
-        contains = f" contains={name}Arguments"
-        if prefix_args:
-            contains += f",{name}Prefix"
-        contains += ",chronicleVariable"
-        syntax += (
-            f"syntax region {name}Line"
-            " matchgroup=TypeFormat"
-            f" start=/{prefix}\\s*/"
-            " end=/$/" + contains + "\n"
-        )
-        return syntax
+        return get_object_syntax(cls)
 
 
 @dataclass

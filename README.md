@@ -260,6 +260,9 @@ event and object type appended.
 | Intervals and durations | `10:00/45:00`, `1:52:00` |
 | Season and episode numbers | `s2`, `e15` |
 | URLs | `https://...` |
+| Quoted strings | `"Back to the Future"` |
+| Prefixes and their values | `using @netflix`, `color: 3F856F` |
+| Aliases | `alias gym = ...` |
 | Comments | `-- ...` |
 | Task markers | `[ ]`, `[x]` |
 

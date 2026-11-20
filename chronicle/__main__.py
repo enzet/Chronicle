@@ -19,6 +19,7 @@ from chronicle.harvest.wikimedia import WikimediaImportManager
 from chronicle.textmate import get_textmate_grammar
 from chronicle.timeline import Timeline, load_file
 from chronicle.view.objects import ObjectsHtmlViewer
+from chronicle.vim import get_vim_syntax
 
 if TYPE_CHECKING:
     from chronicle.harvest.core import ImportManager
@@ -240,12 +241,14 @@ def main() -> None:
     with header_path.open() as input_file:
         syntax_header: str = input_file.read()
 
+    vim_syntax: str = get_vim_syntax(
+        syntax_header,
+        timeline.prefix_to_class.values(),
+        timeline.objects.prefix_to_class.values(),
+    )
+
     def write_syntax(output_file: TextIO) -> None:
-        output_file.write(syntax_header)
-        for event_class in timeline.prefix_to_class.values():
-            output_file.write(event_class.get_vim_syntax() + "\n")
-        for object_class in timeline.objects.prefix_to_class.values():
-            output_file.write(object_class.get_vim_syntax() + "\n")
+        output_file.write(vim_syntax)
 
     with repo_syntax_path.open("w") as output_file:
         write_syntax(output_file)
