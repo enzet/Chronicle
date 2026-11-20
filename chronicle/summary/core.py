@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from colour import Color
 
-from chronicle.objects.core import Book, Object, Service
+from chronicle.objects.core import Object, Service, Text
 from chronicle.time import format_delta
 from chronicle.value import Language, Subject
 
@@ -265,7 +265,7 @@ class Summary:
         """Register the number of seconds reading in language."""
         self.read[language] += duration
 
-    def register_finished_book(self, book: Book) -> None:
+    def register_finished_book(self, book: Text) -> None:
         """Register new finished book."""
         self.finished_books.add(book)
 

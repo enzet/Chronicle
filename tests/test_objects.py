@@ -4,9 +4,11 @@ import pytest
 
 from chronicle.errors import (
     ChronicleObjectNotFoundError,
+    ChronicleObjectTypeError,
     ChronicleParseError,
     ChronicleUnknownTypeError,
 )
+from chronicle.event.art import ReadEvent
 from chronicle.event.common import CookEvent
 from chronicle.objects.clothes import Clothes, Coat, Shoes
 from chronicle.objects.core import (
@@ -19,11 +21,13 @@ from chronicle.objects.core import (
     Concert,
     Country,
     Dish,
+    Drink,
     Lake,
     Mountain,
     Object,
     Objects,
     Opera,
+    Paper,
     Person,
     Place,
     Podcast,
@@ -31,6 +35,7 @@ from chronicle.objects.core import (
     Sea,
     Service,
     Standup,
+    Text,
     Thing,
     Video,
     camel_to_snake,
@@ -478,8 +483,8 @@ def test_cook_event_inline_dish() -> None:
     assert len(events) == 1
     event = events[0]
     assert isinstance(event, CookEvent)
-    assert isinstance(event.dish, Dish)
-    assert event.dish.title == "Borsch"
+    assert isinstance(event.food, Dish)
+    assert event.food.title == "Borsch"
 
 
 def test_cook_event_dish_reference() -> None:
@@ -493,9 +498,9 @@ def test_cook_event_dish_reference() -> None:
     assert len(events) == 1
     event = events[0]
     assert isinstance(event, CookEvent)
-    assert isinstance(event.dish, Dish)
-    assert event.dish.title == "Borsch"
-    assert event.dish.ingredients == ["beetroot", "cabbage", "potato"]
+    assert isinstance(event.food, Dish)
+    assert event.food.title == "Borsch"
+    assert event.food.ingredients == ["beetroot", "cabbage", "potato"]
 
 
 # `get_commands` round-trip.
@@ -547,3 +552,45 @@ def test_old_prefixes_are_rejected(command: str) -> None:
     """Abbreviated and attached prefixes are no longer accepted."""
     with pytest.raises(ChronicleParseError):
         parse(command)
+
+
+def test_cook_event_drink_reference() -> None:
+    """Cook event accepts drinks too."""
+    timeline = parse('drink @tea = "Black tea"\n2000-01-01\ncook @tea')
+    event = timeline.events[0]
+    assert isinstance(event, CookEvent)
+    assert isinstance(event.food, Drink)
+    assert event.to_command() == "cook @tea"
+
+
+# Texts: books, papers, and texts of unknown kind.
+
+
+def test_read_text_kinds() -> None:
+    """Read event accepts books, papers, and inline texts."""
+    timeline = parse(
+        "book @idiot = Idiot .ru\n"
+        'paper @attention = "Attention Is All You Need" .en\n'
+        "2000-01-01\n"
+        "read @idiot\n"
+        "read @attention 1/15p\n"
+        'read "Some article"'
+    )
+    texts = [event.text for event in timeline.events]
+    assert all(isinstance(event, ReadEvent) for event in timeline.events)
+    assert [type(x) for x in texts] == [Book, Paper, Text]
+    assert timeline.events[1].to_command() == "read @attention 1/15p"
+    assert timeline.events[1].get_language() == Language("en")
+
+
+def test_read_wrong_object() -> None:
+    """Read event does not accept objects that are not texts."""
+    with pytest.raises(ChronicleObjectTypeError, match="expected `Text`"):
+        parse("person @alice = Alice\n2000-01-01\nread @alice")
+
+
+def test_text_subclasses_are_hashable() -> None:
+    """Books and papers are hashable and equal by value, as texts."""
+    assert hash(Book("a", title="Idiot")) == hash(Text("b", title="Idiot"))
+    assert Paper("p").to_string() == "(Unknown paper)"
+    assert {Book("a", title="X"): 1}[Book("a", title="X")] == 1

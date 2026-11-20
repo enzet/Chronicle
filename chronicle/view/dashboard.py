@@ -24,7 +24,7 @@ from typing import Literal
 
 from colour import Color
 
-from chronicle.objects.core import Book, Medication, Service
+from chronicle.objects.core import Medication, Service, Text
 from chronicle.settings import Settings
 from chronicle.summary.core import Summary
 from chronicle.timeline import Timeline
@@ -210,10 +210,10 @@ class DashboardData:
 
     timestamp: str
     metrics: dict[str, MetricsSection]
-    finished_books: list[tuple[datetime, Book]]
+    finished_books: list[tuple[datetime, Text]]
     """Books finished in the last 365 days with their finish days."""
 
-    finished_books_this_year: list[tuple[datetime, Book]]
+    finished_books_this_year: list[tuple[datetime, Text]]
     """Books finished in the current calendar year with their finish days."""
 
     def __init__(self, timeline: Timeline, settings: Settings) -> None:
@@ -281,7 +281,7 @@ class DashboardData:
                 )
             return None
 
-        finished: dict[Book, datetime] = {}
+        finished: dict[Text, datetime] = {}
         finished_since: datetime = today_start - timedelta(days=_BOOKSHELF_DAYS)
         for i, (day, _, summary) in enumerate(days):
             if day > finished_since:
@@ -1531,11 +1531,11 @@ def _section_html(
     )
 
 
-def _book_pages(book: Book) -> str:
+def _book_pages(book: Text) -> str:
     return str(int(book.volume)) if book.volume else ""
 
 
-def _books_html(finished: list[tuple[datetime, Book]]) -> str:
+def _books_html(finished: list[tuple[datetime, Text]]) -> str:
     """Return a card with books finished in the current year, newest first."""
     if not finished:
         return ""
@@ -1612,13 +1612,13 @@ def _title_lines_html(number: int, pages: float) -> str:
     return f'<span class="title">{lines}</span>'
 
 
-def _book_hash(book: Book) -> int:
+def _book_hash(book: Text) -> int:
     """Return a stable pseudo-random number for the book."""
     key: str = book.id or book.title or ""
     return int.from_bytes(hashlib.md5(key.encode()).digest()[:4], "big")  # noqa: S324
 
 
-def _bookshelf_html(finished: list[tuple[datetime, Book]]) -> str:
+def _bookshelf_html(finished: list[tuple[datetime, Text]]) -> str:
     """Return a card with finished books drawn as spines on shelves.
 
     Spine width is proportional to the number of pages, height and color are

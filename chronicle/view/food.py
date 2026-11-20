@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from chronicle.objects.core import Dish, Drink
+from chronicle.objects.core import Dish, Food
 from chronicle.timeline import Timeline
 
 MACROS: list[tuple[str, str, str]] = [
@@ -47,11 +47,11 @@ class FoodViewer:
     def get_html_food(self) -> str:
         nutrients = MACROS + MICROS
 
-        food_objects: list[Dish | Drink] = sorted(
+        food_objects: list[Food] = sorted(
             (
                 obj
                 for obj in self.timeline.objects.objects.values()
-                if isinstance(obj, (Dish, Drink))
+                if isinstance(obj, Food)
             ),
             key=lambda o: (o.id or "").lower(),
         )

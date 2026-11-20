@@ -10,7 +10,6 @@ from chronicle.event.core import Event
 from chronicle.objects.core import (
     Audiobook,
     Ballet,
-    Book,
     Concert,
     Objects,
     Opera,
@@ -18,6 +17,7 @@ from chronicle.objects.core import (
     Podcast,
     Service,
     Standup,
+    Text,
     Video,
 )
 from chronicle.summary.core import Summary
@@ -223,8 +223,8 @@ class ListenLectureEvent(Event):
 class ReadEvent(Event):
     """Event representing reading a text in a natural language."""
 
-    book: Book | None = None
-    """Book that was read."""
+    text: Text | None = None
+    """Book, paper, or other text that was read."""
 
     language: Language | None = None
     """Language of the book."""
@@ -240,7 +240,7 @@ class ReadEvent(Event):
 
     arguments: ClassVar[Arguments] = (
         Arguments(["read"], "read")
-        .add_object_argument("book", Book)
+        .add_object_argument("text", Text)
         .add_class_argument("language", Language)
         .add_class_argument("volume", Volume)
         .add_class_argument("subject", Subject)
@@ -249,20 +249,20 @@ class ReadEvent(Event):
 
     def __post_init__(self) -> None:
         if (
-            self.book
-            and self.book.volume is None
+            self.text
+            and self.text.volume is None
             and self.volume
             and self.volume.of
         ):
-            self.book.volume = self.volume.of
+            self.text.volume = self.volume.of
 
     def get_language(self) -> Language:
         """Get language of the book."""
 
         if self.language:
             return self.language
-        if self.book and self.book.language:
-            return self.book.language
+        if self.text and self.text.language:
+            return self.text.language
         message: str = f"Event {self} has no language."
         raise ChronicleValueError(message, self)
 
@@ -273,10 +273,10 @@ class ReadEvent(Event):
         if (
             self.volume
             and (ratio := self.volume.get_ratio())
-            and self.book
-            and self.book.volume
+            and self.text
+            and self.text.volume
         ):
-            pages = ratio * self.book.volume
+            pages = ratio * self.text.volume
 
         if self.volume and self.volume.measure in (
             "four_inches_pages",
@@ -312,8 +312,8 @@ class ReadEvent(Event):
         language: Language
         if self.language:
             language = self.language
-        elif self.book and self.book.language:
-            language = self.book.language
+        elif self.text and self.text.language:
+            language = self.text.language
         else:
             return
 
@@ -333,9 +333,9 @@ class ReadEvent(Event):
                 )
                 or (
                     self.volume
-                    and self.book
-                    and self.book.volume
-                    and self.volume.to_ == self.book.volume
+                    and self.text
+                    and self.text.volume
+                    and self.volume.to_ == self.text.volume
                 )
                 or (
                     self.volume
@@ -343,9 +343,9 @@ class ReadEvent(Event):
                     and self.volume.to_ == self.volume.of
                 )
             )
-            and self.book
+            and self.text
         ):
-            summary.register_finished_book(self.book)
+            summary.register_finished_book(self.text)
 
         # Register reading pages.
         if pages is not None:

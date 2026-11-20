@@ -8,7 +8,7 @@ from rich.table import Table
 
 from chronicle.event.art import ReadEvent
 from chronicle.event.core import Event
-from chronicle.objects.core import Book, Language
+from chronicle.objects.core import Language, Text
 
 DEBUG: bool = False
 
@@ -41,7 +41,7 @@ class Approximation:
     language_year_to_data: dict[Language, dict[int, PagesTime]] = field(
         default_factory=lambda: defaultdict(lambda: defaultdict(PagesTime))
     )
-    book_to_data: dict[Book, PagesTime] = field(
+    book_to_data: dict[Text, PagesTime] = field(
         default_factory=lambda: defaultdict(PagesTime)
     )
 
@@ -67,8 +67,8 @@ class Approximation:
             self.language_year_to_data[event.get_language()][
                 event.time.get_moment().year
             ] += data
-            if event.book:
-                self.book_to_data[event.book] += data
+            if event.text:
+                self.book_to_data[event.text] += data
 
         if DEBUG:
             table = Table(title="Reading speed by language")
@@ -110,7 +110,7 @@ class Approximation:
                 )
             rich_print(table)
 
-    def get_speed(self, book: Book, year: int | None = None) -> float | None:
+    def get_speed(self, book: Text, year: int | None = None) -> float | None:
         """Get approximated reading speed in pages per hour for a book."""
 
         if book in self.book_to_data:

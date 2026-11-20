@@ -19,7 +19,7 @@ from chronicle.event.art import (
     WatchEvent,
 )
 from chronicle.event.core import Event
-from chronicle.objects.core import Book, Podcast, Video
+from chronicle.objects.core import Podcast, Text, Video
 from chronicle.timeline import Timeline
 from chronicle.util import empty_filter, filter_by_year
 from chronicle.value import AudiobookVolume, Language, Volume
@@ -42,7 +42,7 @@ LANGUAGE_FLAGS: dict[str, str] = {
 """Emoji flags for book languages."""
 
 
-def get_book_title(book: Book) -> str:
+def get_book_title(book: Text) -> str:
     """Get book title with emoji flag of its language if there is one."""
 
     title: str = book.title or ""
@@ -268,7 +268,7 @@ class PodcastViewer:
 
 
 def normalize(
-    volume: Volume | AudiobookVolume, book: Book
+    volume: Volume | AudiobookVolume, book: Text
 ) -> Volume | AudiobookVolume:
     """Normalize volume."""
 
@@ -426,21 +426,21 @@ class BookViewer:
 
     def get_books(
         self, filter_: Callable
-    ) -> dict[Book, list[ReadEvent | ListenAudiobookEvent]]:
+    ) -> dict[Text, list[ReadEvent | ListenAudiobookEvent]]:
         """Get books."""
 
-        books: dict[Book, list[ReadEvent | ListenAudiobookEvent]] = defaultdict(
+        books: dict[Text, list[ReadEvent | ListenAudiobookEvent]] = defaultdict(
             list
         )
         for event in self.timeline.get_events(filter_=filter_):
             if (
                 isinstance(event, ReadEvent)
-                and event.book
+                and event.text
                 and (
                     not self.languages or event.get_language() in self.languages
                 )
             ):
-                books[event.book].append(event)
+                books[event.text].append(event)
             if (
                 isinstance(event, ListenAudiobookEvent)
                 and event.audiobook
@@ -463,10 +463,10 @@ class BookViewer:
             def filter_(event: Event) -> bool:
                 return (
                     isinstance(event, ReadEvent)
-                    and bool(event.book)
+                    and bool(event.text)
                     and bool(
                         pattern.match(
-                            (event.book.title if event.book else None) or ""
+                            (event.text.title if event.text else None) or ""
                         )
                     )
                 )
@@ -474,7 +474,7 @@ class BookViewer:
         else:
             filter_ = empty_filter
 
-        books: dict[Book, list[ReadEvent | ListenAudiobookEvent]] = (
+        books: dict[Text, list[ReadEvent | ListenAudiobookEvent]] = (
             self.get_books(filter_)
         )
 
@@ -568,7 +568,7 @@ class BookViewer:
     def show_book_volume(self, arguments: argparse.Namespace) -> None:
         """Show book volume."""
 
-        books: dict[Book, list[ReadEvent | ListenAudiobookEvent]] = (
+        books: dict[Text, list[ReadEvent | ListenAudiobookEvent]] = (
             self.get_books(lambda x: arguments.request.match(x.title))
         )
         for book, events in books.items():

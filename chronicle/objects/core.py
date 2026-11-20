@@ -802,8 +802,11 @@ class Podcast(Object):
 
 
 @dataclass
-class Book(Object):
-    """A book, a paper, or any other text or one of its translations."""
+class Text(Object):
+    """A book, a paper, or any other text or one of its translations.
+
+    Text of unknown kind, e.g. `read "Some title"`, is a `Text` itself.
+    """
 
     title: str | None = None
     """Title in language of the text."""
@@ -852,14 +855,14 @@ class Book(Object):
         if self.title:
             return self.title
 
-        return "(Unknown book)"
+        return f"(Unknown {self.get_type()})"
 
     @classmethod
     def from_value(cls, value: str) -> Self:
         return cls("", title=value)
 
     arguments: ClassVar[Arguments] = (
-        Arguments(["book"], "book")
+        Arguments(["text"], "text")
         .add(Argument("title", command_printer=str))
         .add(
             Argument(
@@ -875,12 +878,26 @@ class Book(Object):
     )
 
 
+@dataclass(eq=False)
+class Book(Text):
+    """A book."""
+
+    arguments: ClassVar[Arguments] = Text.arguments.replace(["book"], "book")
+
+
+@dataclass(eq=False)
+class Paper(Text):
+    """A scientific paper or an article."""
+
+    arguments: ClassVar[Arguments] = Text.arguments.replace(["paper"], "paper")
+
+
 @dataclass
 class Audiobook(Object):
     """Audio version of the book."""
 
-    book: Book | None = None
-    """Text book that was read aloud."""
+    book: Text | None = None
+    """Text that was read aloud."""
 
     language: Language | None = None
     """Language of the audiobook."""
@@ -909,7 +926,7 @@ class Audiobook(Object):
 
     arguments: ClassVar[Arguments] = (
         Arguments(["audiobook"], "audiobook")
-        .add_object_argument("book", Book)
+        .add_object_argument("book", Text, inline_class=Book)
         .add_class_argument("duration", Timedelta)
         .add_class_argument("language", Language)
         .add(Argument("reader"))
@@ -1176,53 +1193,10 @@ class Standup(Object):
         return f"{title} by {self.artist}"
 
 
-@dataclass
-class Drink(Object):
-    """A drink or beverage."""
-
-    title: str | None = None
-    """Name of the drink."""
-
-    liquid: float | None = None
-    """Volume in millilitres."""
-
-    energy: float | None = None
-    carbohydrates: Carbohydrates | None = None
-    protein: Protein | None = None
-    fat: Fat | None = None
-    saturated_fat: SaturatedFat | None = None
-    dairy_saturated_fat: DairySaturatedFat | None = None
-    fiber: Fiber | None = None
-    sugar: Sugar | None = None
-    added_sugar: AddedSugar | None = None
-    omega3: Omega3 | None = None
-    calcium: Calcium | None = None
-    iron: Iron | None = None
-    vitamin_d: VitaminD | None = None
-    magnesium: Magnesium | None = None
-    zinc: Zinc | None = None
-    potassium: Potassium | None = None
-    sodium: Sodium | None = None
-    vitamin_c: VitaminC | None = None
-    vitamin_b12: VitaminB12 | None = None
-    alcohol: Alcohol | None = None
-
-    @classmethod
-    def from_value(cls, value: str) -> Self:
-        return cls(value, title=value)
-
-    arguments: ClassVar[Arguments] = (
-        Arguments(["drink"], "drink")
-        .add(Argument("title"))
-        .add(
-            Argument(
-                "liquid",
-                patterns=[re.compile(r"(\d+(?:\.\d+)?)ml")],
-                extractors=[lambda x: float(x(1))],
-                command_printer=lambda x: f"{x}ml",
-            )
-        )
-        .add(
+def add_nutrient_arguments(arguments: Arguments) -> Arguments:
+    """Add energy and nutrient arguments of food."""
+    return (
+        arguments.add(
             Argument(
                 "energy",
                 patterns=[re.compile(r"(\d+(?:\.\d+)?)kcal")],
@@ -1253,17 +1227,14 @@ class Drink(Object):
 
 
 @dataclass
-class Dish(Object):
-    """A food dish or recipe."""
+class Food(Object):
+    """Something to eat or drink: a dish or a drink.
+
+    Has no command word of its own: food is declared as `dish` or `drink`.
+    """
 
     title: str | None = None
-    """Name of the dish."""
-
-    ingredients: list[str] = field(default_factory=list)
-    """List of ingredients."""
-
-    weight: Weight | None = None
-    """Weight of a standard serving."""
+    """Name of the food."""
 
     energy: float | None = None
     carbohydrates: Carbohydrates | None = None
@@ -1285,8 +1256,52 @@ class Dish(Object):
     vitamin_c: VitaminC | None = None
     vitamin_b12: VitaminB12 | None = None
     alcohol: Alcohol | None = None
+
+    @override
+    def to_string(self) -> str:
+        return self.title or self.id or "food"
+
+    @classmethod
+    def from_value(cls, value: str) -> Self:
+        return cls(value, title=value)
+
+    arguments: ClassVar[Arguments] = Arguments([], "food")
+
+
+@dataclass
+class Drink(Food):
+    """A drink or beverage."""
+
+    liquid: float | None = None
+    """Volume in millilitres."""
+
+    arguments: ClassVar[Arguments] = add_nutrient_arguments(
+        Arguments(["drink"], "drink")
+        .add(Argument("title"))
+        .add(
+            Argument(
+                "liquid",
+                patterns=[re.compile(r"(\d+(?:\.\d+)?)ml")],
+                extractors=[lambda x: float(x(1))],
+                command_printer=lambda x: f"{x}ml",
+            )
+        )
+    )
+
+
+@dataclass
+class Dish(Food):
+    """A food dish or recipe."""
+
+    ingredients: list[str] = field(default_factory=list)
+    """List of ingredients."""
+
+    weight: Weight | None = None
+    """Weight of a standard serving."""
+
     liquid: Liquid | None = None
 
+    @override
     def to_string(self) -> str:
         return self.title or self.id or "dish"
 
@@ -1294,7 +1309,7 @@ class Dish(Object):
     def from_value(cls, value: str) -> Self:
         return cls("CHRONICLE_DEFAULT_" + value, title=value)
 
-    arguments: ClassVar[Arguments] = (
+    arguments: ClassVar[Arguments] = add_nutrient_arguments(
         Arguments(["dish"], "dish")
         .add(Argument("title"))
         .add_class_argument("weight", Weight)
@@ -1306,32 +1321,4 @@ class Dish(Object):
                 command_printer=lambda x: "+" + ",".join(x),
             )
         )
-        .add(
-            Argument(
-                "energy",
-                patterns=[re.compile(r"(\d+(?:\.\d+)?)kcal")],
-                extractors=[lambda x: float(x(1))],
-                command_printer=lambda x: f"{x}kcal",
-            )
-        )
-        .add_class_argument("carbohydrates", Carbohydrates)
-        .add_class_argument("protein", Protein)
-        .add_class_argument("fat", Fat)
-        .add_class_argument("saturated_fat", SaturatedFat)
-        .add_class_argument("dairy_saturated_fat", DairySaturatedFat)
-        .add_class_argument("fiber", Fiber)
-        .add_class_argument("sugar", Sugar)
-        .add_class_argument("added_sugar", AddedSugar)
-        .add_class_argument("omega3", Omega3)
-        .add_class_argument("calcium", Calcium)
-        .add_class_argument("iron", Iron)
-        .add_class_argument("vitamin_d", VitaminD)
-        .add_class_argument("magnesium", Magnesium)
-        .add_class_argument("zinc", Zinc)
-        .add_class_argument("potassium", Potassium)
-        .add_class_argument("sodium", Sodium)
-        .add_class_argument("vitamin_c", VitaminC)
-        .add_class_argument("vitamin_b12", VitaminB12)
-        .add_class_argument("alcohol", Alcohol)
-        .add_class_argument("liquid", Liquid)
-    )
+    ).add_class_argument("liquid", Liquid)

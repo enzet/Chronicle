@@ -13,6 +13,7 @@ from chronicle.objects.core import (
     Device,
     Dish,
     Drink,
+    Food,
     Objects,
     Person,
     Place,
@@ -183,12 +184,12 @@ class AppointmentEvent(Event):
 class CookEvent(Event):
     """Event representing cooking food."""
 
-    dish: Dish | None = None
-    """Dish that was cooked."""
+    food: Food | None = None
+    """Dish or drink that was cooked."""
 
     arguments: ClassVar[Arguments] = (
         Arguments(["cook"], "cook")
-        .add_object_argument("dish", Dish, is_main=True)
+        .add_object_argument("food", Food, is_main=True, inline_class=Dish)
         .add_class_argument("tags", Tags)
     )
 
@@ -197,8 +198,8 @@ class CookEvent(Event):
         self, summary: Summary, ratio: float = 1.0, is_main: bool = True
     ) -> None:
         """Register unique dish."""
-        if is_main and self.dish:
-            summary.register_dish(self.dish.title or self.dish.id)
+        if is_main and self.food:
+            summary.register_dish(self.food.title or self.food.id)
 
 
 @dataclass

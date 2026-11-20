@@ -759,12 +759,12 @@ def test_object_argument_type() -> None:
     """Reference to an object of a wrong type is an error."""
 
     with pytest.raises(
-        ChronicleObjectTypeError, match="is of type `Drink`, expected `Dish`"
+        ChronicleObjectTypeError, match="is of type `Person`, expected `Food`"
     ):
         parse(
             """
-            drink @tea = Tea
+            person @alice = Alice
             2000-01-01
-            cook @tea
+            cook @alice
             """
         )

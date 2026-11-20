@@ -348,14 +348,18 @@ class Arguments:
         is_insert: bool = False,
         is_main: bool = False,
         prefix: str | None = None,
+        inline_class: type[Object] | None = None,
     ) -> Self:
         """Add argument using object class.
 
         Value of this argument is a link to an object or a simple description
-        of an object.
+        of an object.  Linked object should be an instance of the class or of
+        its subclass.
 
         :param prefix: prefix word of the argument instead of the default
             prefix of the object class
+        :param inline_class: class of objects created from simple
+            descriptions, the object class by default
         """
 
         def object_loader(value: str, objects: Objects) -> Any:
@@ -367,7 +371,7 @@ class Arguments:
                         value.removeprefix("@"), type(object_), class_
                     )
                 return object_
-            new_object = class_.from_value(value)
+            new_object = (inline_class or class_).from_value(value)
             new_object.inline_value = value
             objects.set_object("CHRONICLE_DEFAULT_" + value, new_object)
             return new_object
