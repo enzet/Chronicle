@@ -30,9 +30,12 @@ QUOTED_PATTERN: str = r'"%([^"\\]|\\.)*"'
 
 COMMON_CONTAINS: str = (
     "chronicleString,chronicleVariable,chronicleTask,chronicleTag,"
-    "chronicleLink,chronicleComment"
+    "chronicleLink,chronicleComment,chronicleContinuation"
 )
 """Groups that may appear in any event or object line."""
+
+RECORD_END: str = r"/\v%(\\\s*)@<!$/"
+r"""End of a record: end of line not preceded by `\` (line continuation)."""
 
 COLORS: dict[str, str] = {
     "black": "Black",
@@ -143,7 +146,7 @@ def get_event_syntax(class_: type[Event]) -> str:
     syntax += (
         f"syntax region {name}Line matchgroup=TypeFormat"
         f" start=/\\v<{_prefix_alternation(class_.arguments.prefixes)}>/"
-        f" end=/$/ contains={contains},{COMMON_CONTAINS}\n"
+        f" end={RECORD_END} contains={contains},{COMMON_CONTAINS}\n"
     )
     return syntax
 
@@ -162,7 +165,8 @@ def get_object_syntax(class_: type[Object]) -> str:
         f"syntax region {name}Line matchgroup=TypeFormat"
         f" start=/\\v^\\s*\\zs{_prefix_alternation(class_.arguments.prefixes)}"
         r"\ze\s+\@?\w+\s+\=%(\s|$)/"
-        f" end=/$/ contains={contains},@chronicleColors,{COMMON_CONTAINS}\n"
+        f" end={RECORD_END}"
+        f" contains={contains},@chronicleColors,{COMMON_CONTAINS}\n"
     )
     return syntax
 

@@ -7,6 +7,7 @@ import pytest
 
 from chronicle.textmate import (
     EVENT_LINE_START,
+    RECORD_END,
     get_textmate_grammar,
     python_pattern_to_textmate,
 )
@@ -111,3 +112,19 @@ def test_unknown_event(grammar: dict[str, Any]) -> None:
     assert matcher
     assert matcher.lastindex == 4  # noqa: PLR2004
     assert matcher.group(4) == "15:05"
+
+
+@pytest.mark.parametrize(
+    ("line", "is_end"),
+    [
+        ("eat banana", True),
+        ("eat banana   ", True),
+        ('eat "banana"', True),
+        ("eat banana \\", False),
+        ("eat banana \\   ", False),
+        ("eat banana\\", False),
+    ],
+)
+def test_record_end(line: str, *, is_end: bool) -> None:
+    r"""Record ends at the end of line not continued with `\`."""
+    assert (re.search(RECORD_END, line) is not None) is is_end

@@ -33,6 +33,13 @@ WORD_END: str = r"(?!\S)"
 
 QUOTED_PATTERN: str = r'"(?:[^"\\]|\\.)*"'
 
+RECORD_END: str = r"(?<![\\\s])(?=\s*$)"
+r"""End of a record: end of line, unless its last non-space character is `\`.
+
+Oniguruma look-behinds should have fixed length, so the end is the position
+followed only by spaces and preceded by neither a space nor `\`.
+"""
+
 EVENT_LINE_START: str = (
     r"^\s*"
     r"(?:(>>>)\s+)?"
@@ -155,6 +162,10 @@ def get_textmate_grammar(
         "common": {
             "patterns": [
                 {
+                    "match": r"\\\s*$",
+                    "name": "punctuation.separator.continuation.chronicle",
+                },
+                {
                     "match": r"https?://\S+",
                     "name": "markup.underline.link.chronicle",
                 },
@@ -182,7 +193,7 @@ def get_textmate_grammar(
         },
         {
             "begin": r"^\s*(alias)\s+(\S+)\s+(=)(?=\s|$)",
-            "end": "$",
+            "end": RECORD_END,
             "beginCaptures": {
                 "1": {"name": "keyword.other.alias.chronicle"},
                 "2": {"name": "entity.name.function.alias.chronicle"},
@@ -205,7 +216,7 @@ def get_textmate_grammar(
                 rf"^\s*({_alternation(prefixes)})\s+(@?[A-Za-z0-9_]+)"
                 r"\s+(=)(?=\s|$)"
             ),
-            "end": "$",
+            "end": RECORD_END,
             "beginCaptures": {
                 "1": {"name": "storage.type.object.chronicle"},
                 "2": {"name": "entity.name.object.chronicle"},
@@ -223,7 +234,7 @@ def get_textmate_grammar(
             "begin": (
                 EVENT_LINE_START + rf"({_alternation(prefixes)}){WORD_END}"
             ),
-            "end": "$",
+            "end": RECORD_END,
             "beginCaptures": EVENT_LINE_CAPTURES,
             "patterns": arguments_patterns,
         }
@@ -233,7 +244,7 @@ def get_textmate_grammar(
     patterns.append(
         {
             "begin": EVENT_LINE_START + r"(?=\S)",
-            "end": "$",
+            "end": RECORD_END,
             "beginCaptures": EVENT_LINE_CAPTURES,
             "patterns": [
                 {"include": "#comment"},

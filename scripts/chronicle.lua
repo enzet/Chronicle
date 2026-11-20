@@ -105,6 +105,35 @@ function M.now()
     return os.date("%H:%M")
 end
 
+-- Check whether line continues on the next line: it ends with `\`.
+local function is_continued(line)
+    return line ~= nil and line:match("\\%s*$") ~= nil
+end
+
+-- Get the first and the last line numbers (1-based) of the record containing
+-- the line.  A record may span several lines ending with `\`.
+function M.get_record_range(lines, line_number)
+    local first = line_number
+    while first > 1 and is_continued(lines[first - 1]) do
+        first = first - 1
+    end
+    local last = line_number
+    while last < #lines and is_continued(lines[last]) do
+        last = last + 1
+    end
+    return first, last
+end
+
+-- Get repeat tag (`day` for `!every_day`) from a line.
+local function get_repeat_tag(line)
+    for part in line:gmatch("[^ ]+") do
+        if part:match("^!every_(.*)$") then
+            return part:match("^!every_(.*)$")
+        end
+    end
+    return nil
+end
+
 -- Parse line with event or task.
 local function parse_event_line(line)
 
@@ -178,10 +207,20 @@ function event_to_line(event)
     return line
 end
 
--- Process line under cursor.
+-- Process record under cursor.  The cursor is moved to the first line of the
+-- record: markers and time are there.  Other lines of the record are returned
+-- as `continuation`.
 function M.process_line()
-    local line = M.get_current_line()
     local lines = M.get_all_lines()
+    local first, last = M.get_record_range(lines, M.get_cursor_line())
+    if first ~= M.get_cursor_line() then
+        M.set_cursor_line(first)
+    end
+    local line = lines[first]
+    local continuation = {}
+    for i = first + 1, last do
+        table.insert(continuation, lines[i])
+    end
     local current_date = nil
 
     -- Search lines backwards from the current line until we find a date.
@@ -198,9 +237,15 @@ function M.process_line()
         return
     end
 
+    local event = parse_event_line(line)
+    for _, continued in ipairs(continuation) do
+        event.repeat_tag = event.repeat_tag or get_repeat_tag(continued)
+    end
+
     return {
-        event = parse_event_line(line),
+        event = event,
         current_date = current_date,
+        continuation = continuation,
     }
 end
 
@@ -254,8 +299,11 @@ end
 
 -- Add task to a later day according to the repeat tag (`day`, `N_days`,
 -- `week`, `month`, `year`).  If `repeat_tag` is not specified, use the event's
--- repeat tag.  If `task_marker` is not specified, use `[ ]`.
-function M.repeat_task(event, current_date, repeat_tag, task_marker)
+-- repeat tag.  If `task_marker` is not specified, use `[ ]`.  Lines of
+-- `continuation` are added after the task.
+function M.repeat_task(
+    event, current_date, repeat_tag, task_marker, continuation
+)
 
     local lines = M.get_all_lines()
 
@@ -342,6 +390,9 @@ function M.repeat_task(event, current_date, repeat_tag, task_marker)
     -- Insert new task.
     if found_line_number then
         M.insert_at(new_task, found_line_number - 1)
+        for i, continued in ipairs(continuation or {}) do
+            M.insert_at(continued, found_line_number - 1 + i)
+        end
     end
 end
 
@@ -380,7 +431,9 @@ function M.finish()
     -- If event is a repeat, create a new identical event.  It is always added
     -- to a later day, so line numbers of the current day are not affected.
     if state.event.repeat_tag then
-        M.repeat_task(state.event, state.current_date)
+        M.repeat_task(
+            state.event, state.current_date, nil, nil, state.continuation
+        )
     end
 
     -- Move finished task before the first unfinished task of the day.
@@ -391,7 +444,11 @@ function M.finish()
             if is_valid_date(lines[i]) then
                 for j = i + 1, cursor_line - 1 do
                     if lines[j]:match("^%s*%[ %]") then
-                        M.move_line(cursor_line, j)
+                        -- Move all lines of the record one by one.
+                        for k = 0, #state.continuation do
+                            M.move_line(cursor_line + k, j + k)
+                        end
+                        M.set_cursor_line(j)
                         break
                     end
                 end
@@ -415,8 +472,12 @@ function M.tomorrow()
 
     -- New task is always added to a later day, so the current line number is
     -- not affected.
-    M.repeat_task(state.event, state.current_date, "day", marker)
-    M.delete_line(M.get_cursor_line())
+    M.repeat_task(
+        state.event, state.current_date, "day", marker, state.continuation
+    )
+    for _ = 0, #state.continuation do
+        M.delete_line(M.get_cursor_line())
+    end
 end
 
 -- Finish event and create a new identical event.
@@ -435,13 +496,17 @@ function M.pause()
     -- Replace current line with new line.
     M.replace(event_to_line(state.event))
 
-    -- Insert new line with new clean event.
+    -- Insert new clean event after the last line of the record.
     state.event.start_time = nil
     state.event.end_time = nil
     if is_task then
         state.event.task_marker = "[ ]"
     end
-    M.insert(event_to_line(state.event))
+    local last = M.get_cursor_line() + #state.continuation
+    M.insert_at(event_to_line(state.event), last)
+    for i, continued in ipairs(state.continuation) do
+        M.insert_at(continued, last + i)
+    end
 end
 
 -- Move cursor to the first planned event (`[ ]` or `>>>`).

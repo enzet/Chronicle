@@ -48,6 +48,18 @@ Events are activities that have occurred, while tasks are planned future events.
 <i style="color: green;">-- Future events (prefixed with >>>).</i>
 >>> 20:00/ <b>concert</b> @<u>radiohead</u></code></pre>
 
+### Multiline Records
+
+A long record may be split into several lines: a line ending with `\`
+continues on the next one.
+
+<pre><code><b>eat</b> <i>banana</i> 135kcal \
+    carbs: 34 \
+    protein: 2</code></pre>
+
+A `\` inside quotes or a comment does not continue the line. A line ending with
+`\` should be followed by a non-empty line.
+
 ### Objects
 
 Define reusable objects to simplify your entries:

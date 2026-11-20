@@ -11,17 +11,28 @@ together, the token is left as is.
 
 A separate `--` outside quotes starts a comment: the rest of the line is not
 split.
+
+A record may span several lines: a line ending with `\` outside quotes and
+comments continues on the next line.
 """
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from chronicle.errors import ChronicleValueError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
 
 COMMENT_MARK: str = "--"
 """Token that starts a comment."""
+
+CONTINUATION_MARK: str = "\\"
+"""Last character of a line that continues on the next line."""
 
 
 class Quoted(str):
@@ -118,6 +129,66 @@ def is_plain_token(value: str) -> bool:
         and not isinstance(tokens[0], Quoted)
         and tokens[0] == value
     )
+
+
+def is_continued(line: str) -> bool:
+    r"""Check whether the line continues on the next line.
+
+    The line should end with `\` (trailing spaces are allowed) that is not
+    inside quotes or a comment.
+    """
+    stripped: str = line.rstrip()
+    if not stripped.endswith(CONTINUATION_MARK):
+        return False
+    try:
+        tokens, comment = tokenize(stripped)
+    except ChronicleValueError:
+        return False
+    return (
+        comment is None
+        and bool(tokens)
+        and not isinstance(tokens[-1], Quoted)
+        and tokens[-1].endswith(CONTINUATION_MARK)
+    )
+
+
+def join_lines(
+    lines: Iterable[str], source: str = "input"
+) -> Iterator[tuple[int, str]]:
+    r"""Join lines continued with `\` into records.
+
+    :param lines: lines with or without line breaks
+    :param source: name of the input for error messages
+    :return: pairs of the 0-based number of the first line of the record and
+        the record itself
+    """
+    parts: list[str] = []
+    first: int = 0
+    message: str
+
+    for number, raw_line in enumerate(lines):
+        line: str = raw_line.rstrip("\r\n")
+        if parts and not line.strip():
+            message = (
+                f"Line {number} of {source} ends with `\\`, but the next line "
+                "is empty."
+            )
+            raise ChronicleValueError(message)
+        if not parts:
+            first = number
+        if is_continued(line):
+            parts.append(line.rstrip()[:-1].strip())
+            continue
+        parts.append(line.strip())
+        yield first, " ".join(part for part in parts if part)
+        parts = []
+
+    if parts:
+        message = (
+            f"Line {first + len(parts)} of {source} ends with `\\`, but there "
+            "are no more lines."
+        )
+        raise ChronicleValueError(message)
 
 
 def join_tokens(tokens: list[str]) -> str:

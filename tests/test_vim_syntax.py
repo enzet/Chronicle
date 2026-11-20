@@ -68,7 +68,7 @@ def test_event_region() -> None:
     assert r"syntax region RunLine matchgroup=TypeFormat start=/\v<run>/" in (
         syntax
     )
-    assert "end=/$/" in syntax
+    assert r"end=/\v%(\\\s*)@<!$/" in syntax
 
 
 def test_event_region_all_prefixes() -> None:

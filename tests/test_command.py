@@ -1,6 +1,7 @@
 """Tests for command."""
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -37,7 +38,7 @@ from chronicle.objects.core import (
     Project,
 )
 from chronicle.time import Context, Timedelta
-from chronicle.timeline import CommandParser, Timeline
+from chronicle.timeline import CommandParser, Timeline, load_file
 from chronicle.value import (
     Interval,
     Language,
@@ -56,8 +57,7 @@ def parse(commands: str) -> Timeline:
     """Parse commands and return events and objects."""
 
     parser: CommandParser = CommandParser()
-    for command in commands.split("\n"):
-        parser.parse_command(command)
+    parser.parse_commands(commands.split("\n"))
     return parser.timeline
 
 
@@ -683,3 +683,30 @@ def test_time_exercise_to_command() -> None:
         timeline: Timeline = parse(f"2000-01-01\n{command}")
         event: Event = timeline.events[0]
         assert event.arguments.to_command(event) == command
+
+
+def test_multiline_event() -> None:
+    r"""Record continued with `\` is the same as a one-line record."""
+    single: Timeline = parse("2026-01-01\neat banana carbs: 34 protein: 2")
+    multiline: Timeline = parse(
+        "2026-01-01\neat banana \\\n    carbs: 34 \\\n    protein: 2"
+    )
+    assert len(multiline.events) == 1
+    assert multiline.events[0].to_command() == single.events[0].to_command()
+
+
+def test_multiline_object_and_file(tmp_path: Path) -> None:
+    r"""Files may contain records continued with `\` and CRLF line breaks."""
+    path: Path = tmp_path / "test.chr"
+    path.write_bytes(
+        b"person @alice = Alice \\\r\n"
+        b"    telegram: alice\r\n"
+        b"\r\n"
+        b"2026-01-01\r\n"
+        b"call to @alice \\\r\n"
+        b"    camera\r\n"
+    )
+    timeline: Timeline = Timeline()
+    load_file(timeline, path)
+    assert timeline.objects.objects["alice"].telegram == "alice"
+    assert timeline.events[0].to_command() == "call to @alice camera"

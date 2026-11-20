@@ -15,6 +15,7 @@ hi link TypeFormat chronicleEventType
 hi def link chronicleString String
 hi def link chronicleTag chronicleEventValue
 hi def link chronicleAlias chronicleEventType
+hi def link chronicleContinuation Special
 hi Prefix guifg=gray gui=italic
 
 " Time: moment or interval, start or end of interval may be omitted, e.g.
@@ -31,10 +32,14 @@ syntax match chronicleTask /\v(\S)@<!#[0-9A-Za-z_!#-]+/ contains=@NoSpell
 syntax match chronicleTag /\v(\S)@<!![0-9a-z_,-]+(\S)@!/ contained
 syntax match chronicleLink /\vhttps?:\/\/\S+/ contained
 syntax match chronicleComment /\v(\S)@<!--(\S)@!.*/
+syntax match chronicleContinuation /\v\\\s*$/ contained
+" A record continues on the next line if the line ends with `\`.
+syntax sync linecont /\v\\\s*$/
+syntax sync minlines=10
 
 " Alias definition: `alias <name> = <expansion>`.
 
-syntax region chronicleAliasLine matchgroup=chronicleAlias start=/\v^\s*alias(\S)@!/ end=/$/ contains=chronicleString,chronicleVariable,chronicleComment
+syntax region chronicleAliasLine matchgroup=chronicleAlias start=/\v^\s*alias(\S)@!/ end=/\v%(\\\s*)@<!$/ contains=chronicleString,chronicleVariable,chronicleComment,chronicleContinuation
 
 " Warnings.
 

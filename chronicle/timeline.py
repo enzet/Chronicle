@@ -32,7 +32,7 @@ from chronicle.time import (
     Time,
     humanize_delta,
 )
-from chronicle.tokens import join_tokens, tokenize
+from chronicle.tokens import join_lines, join_tokens, tokenize
 from chronicle.util import empty_filter
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -750,8 +750,9 @@ class CommandParser:
             )
 
     def parse_commands(self, commands: list[str]) -> None:
-        for command in commands:
-            self.parse_command(command)
+        r"""Parse lines of commands, joining lines continued with `\`."""
+        for line_number, command in join_lines(commands):
+            self.parse_command(command, line_number)
 
 
 def load_file(timeline: Timeline, path: Path) -> None:
@@ -778,9 +779,9 @@ def load_file(timeline: Timeline, path: Path) -> None:
     parser: CommandParser = CommandParser(timeline, path)
     unknown_types: list[ChronicleUnknownTypeError] = []
     with path.open(encoding="utf-8") as input_file:
-        for line_number, line in enumerate(input_file):
+        for line_number, command in join_lines(input_file, f"`{path}`"):
             try:
-                parser.parse_command(line[:-1].strip(), line_number)
+                parser.parse_command(command, line_number)
             except ChronicleUnknownTypeError as error:
                 unknown_types.append(error)
             except ChronicleObjectNotFoundError as error:

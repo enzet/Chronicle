@@ -5,7 +5,9 @@ import pytest
 from chronicle.errors import ChronicleValueError
 from chronicle.tokens import (
     Quoted,
+    is_continued,
     is_plain_token,
+    join_lines,
     join_tokens,
     quote,
     tokenize,
@@ -97,3 +99,51 @@ def test_join_tokens() -> None:
     """Test joining tokens back into a command."""
     tokens, _ = tokenize('watch "Back to the Future" .en')
     assert join_tokens(tokens) == 'watch "Back to the Future" .en'
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("eat banana \\", True),
+        ("eat banana\\", True),
+        ("eat banana \\   ", True),
+        ("eat banana", False),
+        ('eat "banana \\\\"', False),
+        ("eat banana -- comment \\", False),
+        ("-- comment \\", False),
+        ("\\", True),
+    ],
+)
+def test_is_continued(line: str, *, expected: bool) -> None:
+    r"""Only `\` outside quotes and comments continues the line."""
+    assert is_continued(line) is expected
+
+
+def test_join_lines() -> None:
+    """Continued lines are joined into one record with its first line."""
+    lines: list[str] = [
+        "2026-01-01\n",
+        "\n",
+        "eat banana \\\n",
+        "    carbs: 34 \\\r\n",
+        "    protein: 2 -- tasty\n",
+        "walk",
+    ]
+    assert list(join_lines(lines)) == [
+        (0, "2026-01-01"),
+        (1, ""),
+        (2, "eat banana carbs: 34 protein: 2 -- tasty"),
+        (5, "walk"),
+    ]
+
+
+def test_join_lines_empty_line_after_continuation() -> None:
+    r"""Empty line after `\` is an error, not the end of the record."""
+    with pytest.raises(ChronicleValueError, match="Line 1 "):
+        list(join_lines(["eat banana \\", "", "walk"]))
+
+
+def test_join_lines_continuation_at_end() -> None:
+    r"""`\` on the last line is an error."""
+    with pytest.raises(ChronicleValueError, match="Line 2 "):
+        list(join_lines(["walk", "eat banana \\"]))

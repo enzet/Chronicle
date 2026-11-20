@@ -411,5 +411,112 @@ function TestChronicle:test_tomorrow_ignores_non_task()
     }, mock_vim.buffer)
 end
 
+-- Multiline records: lines ending with `\` continue on the next line.
+
+function TestChronicle:test_start_multiline_from_continuation()
+    mock_vim.buffer = {
+        "2024-01-01",
+        "",
+        "eat banana \\",
+        "    carbs: 34 \\",
+        "    protein: 2",
+    }
+    set_cursor(5)
+    chronicle.start()
+    compare(
+        {
+            "2024-01-01",
+            "",
+            "    12:34/      eat banana \\",
+            "    carbs: 34 \\",
+            "    protein: 2",
+        },
+        mock_vim.buffer
+    )
+end
+
+function TestChronicle:test_finish_multiline_recurring_task()
+    mock_vim.buffer = {
+        "2024-01-01",
+        "",
+        "[ ]             other",
+        "[ ] 12:33/ program @chronicle \\",
+        "    !every_day",
+    }
+    set_cursor(5)
+    chronicle.finish()
+    compare(
+        {
+            "2024-01-01",
+            "",
+            "[x] 12:33/12:34 program @chronicle \\",
+            "    !every_day",
+            "[ ]             other",
+            "",
+            "2024-01-02",
+            "",
+            "[ ]             program @chronicle \\",
+            "    !every_day",
+        },
+        mock_vim.buffer
+    )
+end
+
+function TestChronicle:test_tomorrow_multiline()
+    mock_vim.buffer = {
+        "2025-01-01",
+        "",
+        "[ ]             Task \\",
+        "    with @alice",
+        "[ ]             Other task",
+        "",
+        "2025-01-03",
+    }
+    set_cursor(4)
+    chronicle.tomorrow()
+    compare({
+        "2025-01-01",
+        "",
+        "[ ]             Other task",
+        "",
+        "2025-01-02",
+        "",
+        "[ ]             Task \\",
+        "    with @alice",
+        "",
+        "2025-01-03",
+    }, mock_vim.buffer)
+end
+
+function TestChronicle:test_pause_multiline()
+    mock_vim.buffer = {
+        "2024-01-01",
+        "",
+        "    12:00/      program \\",
+        "    @chronicle",
+        "    13:00/      walk",
+    }
+    set_cursor(3)
+    chronicle.pause()
+    compare(
+        {
+            "2024-01-01",
+            "",
+            "    12:00/12:34 program \\",
+            "    @chronicle",
+            "                program \\",
+            "    @chronicle",
+            "    13:00/      walk",
+        },
+        mock_vim.buffer
+    )
+end
+
+function TestChronicle:test_record_range()
+    local lines = { "a \\", "b \\", "c", "d" }
+    luaunit.assertEquals({ chronicle.get_record_range(lines, 2) }, { 1, 3 })
+    luaunit.assertEquals({ chronicle.get_record_range(lines, 4) }, { 4, 4 })
+end
+
 luaunit.LuaUnit.verbosity = 2  -- Add verbosity for better output
 os.exit(luaunit.LuaUnit.run()) 
