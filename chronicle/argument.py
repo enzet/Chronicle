@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Self
 from chronicle.errors import (
     ChronicleAmbiguousArgumentError,
     ChronicleArgumentError,
+    ChronicleObjectTypeError,
 )
 from chronicle.tokens import Quoted, is_plain_token, join_tokens, quote
 
@@ -360,7 +361,12 @@ class Arguments:
         def object_loader(value: str, objects: Objects) -> Any:
             """Get an existing object or create a new one."""
             if value.startswith("@"):
-                return objects.get_object(value)
+                object_: Object = objects.get_object(value)
+                if not isinstance(object_, class_):
+                    raise ChronicleObjectTypeError(
+                        value.removeprefix("@"), type(object_), class_
+                    )
+                return object_
             new_object = class_.from_value(value)
             new_object.inline_value = value
             objects.set_object("CHRONICLE_DEFAULT_" + value, new_object)

@@ -660,7 +660,7 @@ class Glasses(Thing):
 
 
 @dataclass
-class Headphones(Thing):
+class Headphones(Device):
     """Headphones."""
 
     arguments: ClassVar[Arguments] = Thing.arguments.replace(
@@ -669,7 +669,7 @@ class Headphones(Thing):
 
 
 @dataclass
-class Computer(Thing):
+class Computer(Device):
     """A computer, laptop or desktop."""
 
     arguments: ClassVar[Arguments] = Thing.arguments.replace(
@@ -685,14 +685,14 @@ class Pack(Thing):
 
 
 @dataclass
-class Phone(Thing):
+class Phone(Device):
     """A phone, a smartphone, or some other device for communication."""
 
     arguments: ClassVar[Arguments] = Thing.arguments.replace(["phone"], "phone")
 
 
 @dataclass
-class Watch(Thing):
+class Watch(Device):
     """A watch, a wristwatch, or some other device for telling time."""
 
     arguments: ClassVar[Arguments] = Thing.arguments.replace(["watch"], "watch")

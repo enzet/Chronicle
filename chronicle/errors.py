@@ -12,6 +12,7 @@ class ChronicleError(Exception):
     """Chronicle error that should be handled."""
 
     def __init__(self, message: str) -> None:
+        super().__init__(message)
         self.message: str = message
 
 

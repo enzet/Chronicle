@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from chronicle.errors import ChronicleError
+from chronicle.errors import ChronicleError, ChronicleObjectTypeError
 from chronicle.event.art import (
     DrawEvent,
     ListenAudiobookEvent,
@@ -753,3 +753,18 @@ def test_wrong_recurrence(command: str) -> None:
     """Old recurrence tags and malformed recurrence are rejected."""
     with pytest.raises(ChronicleError):
         parse(f"2000-01-01\n{command}")
+
+
+def test_object_argument_type() -> None:
+    """Reference to an object of a wrong type is an error."""
+
+    with pytest.raises(
+        ChronicleObjectTypeError, match="is of type `Drink`, expected `Dish`"
+    ):
+        parse(
+            """
+            drink @tea = Tea
+            2000-01-01
+            cook @tea
+            """
+        )
