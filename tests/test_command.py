@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from chronicle.errors import ChronicleError
 from chronicle.event.art import (
     DrawEvent,
     ListenAudiobookEvent,
@@ -400,7 +401,7 @@ def test_watch() -> None:
     timeline: Timeline = parse(
         """
         2000-01-01
-        watch Elite .es _es s1 e1 56:31
+        watch Elite .es subs: es s1 e1 56:31
         """
     )
     events: list[Event] = timeline.events
@@ -710,3 +711,9 @@ def test_multiline_object_and_file(tmp_path: Path) -> None:
     load_file(timeline, path)
     assert timeline.objects.objects["alice"].telegram == "alice"
     assert timeline.events[0].to_command() == "call to @alice camera"
+
+
+def test_watch_old_subtitles_are_rejected() -> None:
+    """Subtitles are written as `subs: <code>`, not as `_<code>`."""
+    with pytest.raises(ChronicleError):
+        parse("2000-01-01\nwatch Elite .es _es")

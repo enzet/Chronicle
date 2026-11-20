@@ -41,7 +41,7 @@ LANGUAGES: dict[str, tuple[str, str, str]] = {
     "la": ("Latin", "Latina", "#FDF351"),
     "nb": ("Norwegian", "Norsk bokmål", "#061A57"),
     "no": ("Norwegian", "Norsk", "#061A57"),
-    "po": ("Polish", "Polski", "#CB2E3F"),
+    "pl": ("Polish", "Polski", "#CB2E3F"),
     "pt": ("Portuguese", "Português", "#2B6519"),
     "rsl": ("Russian Sign Language", "РЖЯ", "#1335A1"),
     "ru": ("Russian", "Русский", "#1335A1"),

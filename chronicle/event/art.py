@@ -446,9 +446,9 @@ class WatchEvent(Event):
         .add(
             Argument(
                 "subtitles",
-                patterns=[re.compile("_(..)")],
-                extractors=[lambda groups: Language(groups(1))],
-                command_printer=lambda x: f"_{x.code}",
+                prefix="subs:",
+                loader=lambda value, _: Language(value),
+                command_printer=lambda x: f"subs: {x.code}",
             )
         )
         .add_class_argument("season", Season)

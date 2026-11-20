@@ -30,7 +30,7 @@ DECLARATIONS: list[str] = [
 ]
 
 COMMANDS: list[str] = [
-    "watch @x .en _ru s2 using @netflix e5 00:00/45:00 place: @home",
+    "watch @x .en subs: ru s2 using @netflix e5 00:00/45:00 place: @home",
     'watch "Love at First Sight" .en',
     "watch @x episode: Pilot tt0103064 year: 1991",
     "podcast @p e3 using @podcasts x1.5",
