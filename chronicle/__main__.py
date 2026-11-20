@@ -95,6 +95,32 @@ def main() -> None:
         help="print metrics to terminal with colored status marks",
     )
 
+    fmt_parser = sub_parsers.add_parser(
+        "fmt", help="format Chronicle files, wrap long records with `\\`"
+    )
+    fmt_parser.add_argument(
+        "files",
+        nargs="*",
+        metavar="FILE",
+        help="files to format in place, input files by default",
+    )
+    fmt_parser.add_argument(
+        "-l",
+        "--line-length",
+        type=int,
+        default=80,
+        metavar="<length>",
+        help=(
+            "maximum line length, default is 80; 0 for no limit: all records "
+            "are joined into one line"
+        ),
+    )
+    fmt_parser.add_argument(
+        "--check",
+        action="store_true",
+        help="do not write files, exit with code 1 if some file would change",
+    )
+
     view_parser = sub_parsers.add_parser("view")
     view_parser.add_argument("--style", default="normal")
     view_parser.add_argument(
@@ -231,6 +257,16 @@ def main() -> None:
         logging.basicConfig(level=logging.DEBUG)
 
     logger.info("Starting Chronicle.")
+
+    if arguments.command == "fmt":
+        from chronicle.fmt import format_files
+
+        paths: list[Path] = [
+            Path(x) for x in arguments.files or arguments.input or []
+        ]
+        sys.exit(
+            format_files(paths, arguments.line_length, check=arguments.check)
+        )
 
     timeline: Timeline = Timeline()
 

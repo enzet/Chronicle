@@ -41,6 +41,67 @@ class Quoted(str):
     __slots__ = ()
 
 
+def _read_token(command: str, index: int) -> tuple[str, str, int]:
+    """Read token starting at the index.
+
+    :return: raw text of the token, its value inside quotes, and the index
+        after the token
+    """
+    start: int = index
+    length: int = len(command)
+    raw: str = ""
+    in_quotes: bool = False
+    quoted_value: str = ""
+
+    while index < length and (in_quotes or command[index] != " "):
+        char: str = command[index]
+        if in_quotes and char == "\\" and index + 1 < length:
+            next_char: str = command[index + 1]
+            if next_char in {'"', "\\"}:
+                raw += char + next_char
+                quoted_value += next_char
+                index += 2
+                continue
+        if char == '"':
+            in_quotes = not in_quotes
+        elif in_quotes:
+            quoted_value += char
+        raw += char
+        index += 1
+
+    if in_quotes:
+        message: str = (
+            f"Unterminated quote at position {start + 1} in `{command}`."
+        )
+        raise ChronicleValueError(message)
+
+    return raw, quoted_value, index
+
+
+def split_raw(command: str) -> tuple[list[str], str | None]:
+    """Split command into raw tokens and a raw comment.
+
+    Tokens are kept as written, with quotes and escapes.
+
+    :return: raw tokens and the comment starting with `--` (`None` if there
+        is no comment)
+    """
+    tokens: list[str] = []
+    index: int = 0
+
+    while index < len(command):
+        if command[index] == " ":
+            index += 1
+            continue
+        start: int = index
+        raw, _, index = _read_token(command, index)
+        if raw == COMMENT_MARK:
+            return tokens, command[start:].rstrip()
+        tokens.append(raw)
+
+    return tokens, None
+
+
 def tokenize(command: str) -> tuple[list[str], str | None]:
     """Split command into tokens and a comment.
 
@@ -56,32 +117,7 @@ def tokenize(command: str) -> tuple[list[str], str | None]:
             index += 1
             continue
 
-        start: int = index
-        raw: str = ""
-        in_quotes: bool = False
-        quoted_value: str = ""
-
-        while index < length and (in_quotes or command[index] != " "):
-            char: str = command[index]
-            if in_quotes and char == "\\" and index + 1 < length:
-                next_char: str = command[index + 1]
-                if next_char in {'"', "\\"}:
-                    raw += char + next_char
-                    quoted_value += next_char
-                    index += 2
-                    continue
-            if char == '"':
-                in_quotes = not in_quotes
-            elif in_quotes:
-                quoted_value += char
-            raw += char
-            index += 1
-
-        if in_quotes:
-            message: str = (
-                f"Unterminated quote at position {start + 1} in `{command}`."
-            )
-            raise ChronicleValueError(message)
+        raw, quoted_value, index = _read_token(command, index)
 
         if raw == COMMENT_MARK:
             return tokens, command[index:].strip() or None

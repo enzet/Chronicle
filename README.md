@@ -167,6 +167,20 @@ chronicle --input <files> view sport
 chronicle --input <files> view objects
 ```
 
+### `fmt` — Format files
+
+```shell
+chronicle fmt [-l <length>] [--check] [<files>]
+```
+
+Wraps records longer than `<length>` (80 by default) into several lines ending
+with `\` and joins wrapped records that fit into one line back. Files are
+changed in place; without files, `--input` files are formatted. Only spaces
+and line breaks between tokens are changed: the beginning of the first line
+(task markers and time) is kept, a prefix stays with its value, and a comment
+stays at the end. `-l 0` joins all wrapped records. With `--check`, files are
+not changed, and the exit code is 1 if some file would be reformatted.
+
 ### Other commands
 
 | Command | Description |
