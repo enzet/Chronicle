@@ -73,7 +73,9 @@ def _read_token(command: str, index: int) -> tuple[str, str, int]:
         message: str = (
             f"Unterminated quote at position {start + 1} in `{command}`."
         )
-        raise ChronicleValueError(message)
+        raise ChronicleValueError(
+            message, token=raw, label="unterminated quote"
+        )
 
     return raw, quoted_value, index
 

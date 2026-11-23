@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, TextIO
 
 from rich.console import Console
 
-from chronicle.errors import ChronicleValueError
+from chronicle.diagnostic import print_error
+from chronicle.errors import ChronicleError
 from chronicle.harvest.apple_health import AppleHealthImportManager
 from chronicle.harvest.arc import ArcImportManager
 from chronicle.harvest.duolingo import DuolingoImportManager
@@ -413,8 +414,8 @@ def main() -> None:
         for file_name in arguments.input:
             try:
                 load_file(timeline, Path(file_name))
-            except ChronicleValueError as error:
-                logger.critical("%s", error)
+            except ChronicleError as error:
+                print_error(error)
                 sys.exit(1)
 
     if arguments.command == "collect":

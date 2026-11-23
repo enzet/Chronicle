@@ -93,7 +93,7 @@ class Value:
                 return cls.extractors[i](match.group)
 
         message: str = f"Unknown value: `{string}`."
-        raise ChronicleValueError(message)
+        raise ChronicleValueError(message, token=string, label="unknown value")
 
 
 @dataclass

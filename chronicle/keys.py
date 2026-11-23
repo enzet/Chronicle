@@ -133,7 +133,9 @@ class KeyDefinition:
             message = (
                 f"Value `{value}` of key `{self.name}:` should be {self.type_}."
             )
-            raise ChronicleArgumentError(message) from error
+            raise ChronicleArgumentError(
+                message, token=value, label=f"expected {self.type_}"
+            ) from error
 
         # Reference to an object, e.g. `@person`.
         if not value.startswith("@"):
@@ -141,7 +143,9 @@ class KeyDefinition:
                 f"Value `{value}` of key `{self.name}:` should be a reference "
                 f"to {self.type_.removeprefix('@')} object, e.g. `@id`."
             )
-            raise ChronicleArgumentError(message)
+            raise ChronicleArgumentError(
+                message, token=value, label="expected `@id`"
+            )
         object_ = objects.get_object(value)
         object_class: type = objects.prefix_to_class[
             self.type_.removeprefix("@")
@@ -151,7 +155,11 @@ class KeyDefinition:
                 f"Object `{value}` of key `{self.name}:` should be "
                 f"{self.type_.removeprefix('@')}."
             )
-            raise ChronicleArgumentError(message)
+            raise ChronicleArgumentError(
+                message,
+                token=value,
+                label=f"expected {self.type_.removeprefix('@')}",
+            )
         return object_
 
 
@@ -301,10 +309,14 @@ def extract_fields(
         if definition:
             if index + 1 >= len(tokens):
                 message = f"No value after `{token}`."
-                raise ChronicleArgumentError(message)
+                raise ChronicleArgumentError(
+                    message, token=token, label="expected value"
+                )
             if name in fields:
                 message = f"Key `{token}` is used twice."
-                raise ChronicleArgumentError(message)
+                raise ChronicleArgumentError(
+                    message, token=token, label="used twice"
+                )
             fields[name] = definition.load(str(tokens[index + 1]), objects)
             index += 2
             continue
@@ -328,7 +340,9 @@ def extract_fields(
                     f".  New keys should be declared: "
                     f"`key {name} = <type> for {type_name}`."
                 )
-            raise ChronicleArgumentError(message)
+            raise ChronicleArgumentError(
+                message, token=token, label="unknown key"
+            )
 
         rest.append(token)
         index += 1

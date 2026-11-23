@@ -5,15 +5,48 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from chronicle.event.core import Event
 
 
 class ChronicleError(Exception):
-    """Chronicle error that should be handled."""
+    """Chronicle error that should be handled.
 
-    def __init__(self, message: str) -> None:
+    The error may point to the offending part of the source: `token` is the
+    text that caused the error (e.g. an unknown prefix), and `label` is a short
+    note shown under it.  The location (`path`, `line_number`, `source`) is
+    added by the code that reads the file.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        token: str | None = None,
+        label: str | None = None,
+        help_: str | None = None,
+        note: str | None = None,
+    ) -> None:
         super().__init__(message)
         self.message: str = message
+        self.token: str | None = token
+        self.label: str | None = label
+
+        self.help: str | None = help_
+        """Hint on how to fix the error, e.g. a close correct word."""
+
+        self.note: str | None = note
+        """Additional context, e.g. where the previous declaration is."""
+
+        self.path: Path | None = None
+        """Path to the file with the error."""
+
+        self.line_number: int | None = None
+        """0-based number of the first source line of the record."""
+
+        self.source: list[str] | None = None
+        """Source lines of the record (several if continued with `\\`)."""
 
 
 class ChronicleSummaryError(ChronicleError):
@@ -36,6 +69,11 @@ class ChronicleObjectNotFoundError(ChronicleError):
     """Exception raised for object not found."""
 
     def __init__(self, object_id: str) -> None:
+        super().__init__(
+            f"Object `@{object_id}` is not found.",
+            token=f"@{object_id}",
+            label="unknown object",
+        )
         self.object_id = object_id
 
 
@@ -47,7 +85,9 @@ class ChronicleObjectTypeError(ChronicleError):
     ) -> None:
         super().__init__(
             f"Object with id `{object_id}` is of type `{actual_type.__name__}`,"
-            f" expected `{expected_type.__name__}`"
+            f" expected `{expected_type.__name__}`",
+            token=f"@{object_id}",
+            label=f"expected `{expected_type.__name__}`",
         )
         self.object_id = object_id
         self.actual_type = actual_type
@@ -61,16 +101,26 @@ class ChronicleModelError(ChronicleError):
 class ChronicleValueError(ChronicleError):
     """Exception raised for value errors."""
 
-    def __init__(self, message: str, element: Any | None = None) -> None:
-        super().__init__(message)
+    def __init__(
+        self,
+        message: str,
+        element: Any | None = None,
+        *,
+        token: str | None = None,
+        label: str | None = None,
+    ) -> None:
+        super().__init__(message, token=token, label=label)
         self.element = element
 
 
 class ChronicleUnknownTypeError(ChronicleValueError):
     """Exception raised for unknown type."""
 
-    def __init__(self, message: str, type_: str) -> None:
-        super().__init__(message)
+    def __init__(
+        self, message: str, type_: str, help_: str | None = None
+    ) -> None:
+        super().__init__(message, token=type_, label="unknown type")
+        self.help = help_
         self.type_: str = type_
 
 

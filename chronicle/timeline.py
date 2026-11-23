@@ -1,6 +1,7 @@
 """Timeline, containing events and objects."""
 
 import bisect
+import difflib
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -35,7 +36,13 @@ from chronicle.time import (
     Time,
     humanize_delta,
 )
-from chronicle.tokens import Quoted, join_lines, join_tokens, tokenize
+from chronicle.tokens import (
+    Quoted,
+    is_continued,
+    join_lines,
+    join_tokens,
+    tokenize,
+)
 from chronicle.util import empty_filter
 from chronicle.value import RECURRENCE_PREFIX, Recurrence
 
@@ -95,6 +102,8 @@ class Timeline:
         """Collection of event-related objects."""
 
         self.aliases: dict[str, str] = {}
+        self.alias_locations: dict[str, str] = {}
+        """Where aliases are declared, e.g. `data/2026.chr:12`."""
         """Aliases declared with `alias <name> = <expansion>` and used as
         `:<name>`.  They are shared by all files loaded into the timeline."""
 
@@ -180,7 +189,9 @@ class Timeline:
                 f"Not recognized as event or object: `{command}`: not enough "
                 f"words."
             )
-            raise ChronicleValueError(message)
+            raise ChronicleValueError(
+                message, token=prefix, label="expected event or object"
+            )
 
         if prefix in self.prefix_to_class:
             class_: type[Event] = self.prefix_to_class[prefix]
@@ -193,7 +204,9 @@ class Timeline:
                 )
             except ChronicleArgumentError as error:
                 message = f"Cannot parse command `{command}`: {error}"
-                raise ChronicleArgumentError(message) from error
+                raise ChronicleArgumentError(
+                    message, token=error.token, label=error.label
+                ) from error
             event: Event = class_.parse_command(
                 time, command, parameters, self.objects, path, line_number
             )
@@ -209,10 +222,13 @@ class Timeline:
             if isinstance(event, WeightEvent):
                 self._weight_cache = None
         else:
-            message = (
-                f"No event class for prefix `{prefix}` in command `{command}`."
-            )
-            raise ChronicleUnknownTypeError(message, prefix)
+            message = f"Unknown event type `{prefix}`."
+            help_: str | None = None
+            if close := difflib.get_close_matches(
+                prefix, self.prefix_to_class, n=1
+            ):
+                help_ = f"did you mean `{close[0]}`?"
+            raise ChronicleUnknownTypeError(message, prefix, help_)
 
     def get_commands(self) -> list[str]:
         """Get commands for objects and events of the whole timeline."""
@@ -672,6 +688,8 @@ class CommandParser:
         self.path: Path | None = path
         self.context: Context = Context()
         self.aliases: dict[str, str] = self.timeline.aliases
+        self.warn: Callable[[ChronicleError, int | None], None] = _log_warning
+        """Handler of non-fatal problems: the error and the line number."""
 
     def expand_aliases(self, tokens: list[str]) -> list[str]:
         """Replace every `:<name>` token with the tokens of its alias."""
@@ -729,16 +747,27 @@ class CommandParser:
 
         if tokens[0] == "alias" and len(tokens) >= 4 and tokens[2] == "=":  # noqa: PLR2004
             # Store alias definition: alias <name> = <expansion>
+            name: str = tokens[1]
             expansion: str = join_tokens(tokens[3:])
-            old: str | None = self.aliases.get(tokens[1])
+            old: str | None = self.aliases.get(name)
             if old is not None and old != expansion:
-                logger.warning(
-                    "Alias `%s` is redeclared: `%s` instead of `%s`.",
-                    tokens[1],
-                    expansion,
-                    old,
+                note: str = f"previous value is `{old}`"
+                if previous := self.timeline.alias_locations.get(name):
+                    note += f", declared at {previous}"
+                self.warn(
+                    ChronicleError(
+                        f"Alias `{name}` is redeclared.",
+                        token=name,
+                        label="redeclared",
+                        note=note,
+                    ),
+                    line_number,
                 )
-            self.aliases[tokens[1]] = expansion
+            self.aliases[name] = expansion
+            if self.path is not None and line_number is not None:
+                self.timeline.alias_locations[name] = (
+                    f"{self.path}:{line_number + 1}"
+                )
             return
 
         # Expand alias usage: any :name token is replaced by its alias body.
@@ -796,9 +825,7 @@ class CommandParser:
             if not is_scheduled:
                 raise
             # Plans may be rough notes: they should not break loading.
-            logger.warning(
-                "Cannot parse planned event `%s`: %s", command, error
-            )
+            self.warn(error, line_number)
 
     def parse_commands(self, commands: list[str]) -> None:
         r"""Parse lines of commands, joining lines continued with `\`."""
@@ -827,10 +854,14 @@ def extract_recurrence(
         elif token == RECURRENCE_PREFIX:
             if index + 1 >= len(tokens):
                 message = f"No value after `{token}`."
-                raise ChronicleArgumentError(message)
+                raise ChronicleArgumentError(
+                    message, token=token, label="expected value"
+                )
             if recurrence is not None:
                 message = f"Recurrence is specified twice in `{tokens}`."
-                raise ChronicleArgumentError(message)
+                raise ChronicleArgumentError(
+                    message, token=token, label="second recurrence"
+                )
             recurrence = Recurrence(str(tokens[index + 1]))
             index += 1
         elif token.startswith("!") and "every_" in token:
@@ -838,7 +869,9 @@ def extract_recurrence(
                 f"Recurrence tag `{token}` is not supported, use `every:`, "
                 "e.g. `every: 1d`."
             )
-            raise ChronicleArgumentError(message)
+            raise ChronicleArgumentError(
+                message, token=token, label="use `every:`"
+            )
         else:
             rest.append(token)
         index += 1
@@ -852,6 +885,7 @@ def load_file(timeline: Timeline, path: Path) -> None:
     Lines with unknown event types or references to unknown objects are
     skipped with a warning.
     """
+    from chronicle.diagnostic import print_error
     from chronicle.errors import (
         ChronicleObjectNotFoundError,
     )
@@ -868,24 +902,46 @@ def load_file(timeline: Timeline, path: Path) -> None:
 
     logger.info("Importing data from `%s`.", path)
     parser: CommandParser = CommandParser(timeline, path)
-    unknown_types: list[ChronicleUnknownTypeError] = []
+
+    def warn(error: ChronicleError, line_number: int | None) -> None:
+        if line_number is not None:
+            _set_location(error, path, lines, line_number)
+        print_error(error, severity="warning")
+
+    parser.warn = warn
     with path.open(encoding="utf-8") as input_file:
-        for line_number, command in join_lines(input_file, f"`{path}`"):
-            try:
-                parser.parse_command(command, line_number)
-            except ChronicleUnknownTypeError as error:
-                unknown_types.append(error)
-            except ChronicleObjectNotFoundError as error:
-                logger.warning(
-                    "Skipping line %d: %s", line_number + 1, error.object_id
-                )
-            except ChronicleValueError as error:
-                location_message: str = f"{path}:{line_number + 1}: {error}"
-                raise ChronicleValueError(location_message) from error
-    if unknown_types:
-        logger.warning(
-            "%d unknown types in file `%s`: %s.",
-            len(unknown_types),
-            path,
-            ", ".join({f"`{error.type_}`" for error in unknown_types}),
-        )
+        lines: list[str] = [x.rstrip("\r\n") for x in input_file]
+    for line_number, command in join_lines(lines, f"`{path}`"):
+        try:
+            parser.parse_command(command, line_number)
+        except (
+            ChronicleUnknownTypeError,
+            ChronicleObjectNotFoundError,
+        ) as error:
+            _set_location(error, path, lines, line_number)
+            print_error(error, severity="warning")
+        except ChronicleError as error:
+            _set_location(error, path, lines, line_number)
+            raise
+
+
+def _log_warning(error: ChronicleError, line_number: int | None) -> None:
+    """Log non-fatal problem found while parsing commands."""
+
+    if line_number is None:
+        logger.warning("%s", error.message)
+    else:
+        logger.warning("Line %d: %s", line_number + 1, error.message)
+
+
+def _set_location(
+    error: ChronicleError, path: Path, lines: list[str], line_number: int
+) -> None:
+    """Store location of the record that caused the error."""
+
+    end: int = line_number
+    while end < len(lines) - 1 and is_continued(lines[end]):
+        end += 1
+    error.path = path
+    error.line_number = line_number
+    error.source = lines[line_number : end + 1]

@@ -189,7 +189,9 @@ class Arguments:
                     values: dict[str, Any] = result.setdefault(prefixed.key, {})
                     if name in values:
                         message = f"Prefix `{prefix}` is used twice."
-                        raise ChronicleArgumentError(message)
+                        raise ChronicleArgumentError(
+                            message, token=prefix, label="used twice"
+                        )
                     values[name] = value
                 else:
                     result[prefixed.key] = value
@@ -213,11 +215,15 @@ class Arguments:
                 f"Unexpected token `{token}` in `{join_tokens(tokens)}`, "
                 "values with spaces should be quoted."
             )
-            raise ChronicleArgumentError(message)
+            raise ChronicleArgumentError(
+                message, token=str(token), label="unexpected token"
+            )
 
         if prefixed:
             message = f"No value after prefix `{prefix}`."
-            raise ChronicleArgumentError(message)
+            raise ChronicleArgumentError(
+                message, token=prefix, label="expected value after this"
+            )
 
         return result
 
@@ -238,7 +244,9 @@ class Arguments:
                         f"Token `{token}` is ambiguous, possible arguments: "
                         f"`{detected.key}`, `{argument.key}`."
                     )
-                    raise ChronicleAmbiguousArgumentError(message)
+                    raise ChronicleAmbiguousArgumentError(
+                        message, token=token, label="ambiguous"
+                    )
                 detected = argument
                 continue
 
@@ -250,7 +258,9 @@ class Arguments:
                         f"Token `{token}` is ambiguous, possible argument "
                         f"patterns: `{detected.key}`, `{argument.key}`."
                     )
-                    raise ChronicleAmbiguousArgumentError(message)
+                    raise ChronicleAmbiguousArgumentError(
+                        message, token=token, label="ambiguous"
+                    )
                 if argument.extractors is not None:
                     result[argument.key] = argument.extractors[i](matcher.group)
                 elif argument.loader is not None:
