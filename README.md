@@ -121,6 +121,25 @@ Date entries help organize your journal chronologically:
 <pre><code><b>2024-01-01</b> <i style="color: green;">-- Sets the current date.</i>
 </code></pre>
 
+### Collecting Records
+
+Records may be written anywhere: in a phone note or any synced text file.
+`collect` moves them into the year files (`<year>.chr` from input files) and
+removes them from the note, keeping the rest of its text:
+
+```shell
+chronicle -i objects.chr 2026.chr collect notes.txt
+```
+
+Only dated records are moved: they should follow a date line like `2026-11-23`
+(or use `--date today`). Records are added to their date after the last record
+that is not a planned task, aligned to the columns of the file. Records that
+look like events but cannot be parsed, e.g. with unknown objects, stay in the
+note with their date. Object declarations, dated or not, are moved to
+`objects.chr` (or `--objects FILE`): to the end of the `-- New objects`
+section, or to the end of the file. All changed files are copied to
+`~/.chronicle/backup` first; use `--dry-run` to see what would be moved.
+
 ## Example
 
 ### Chronicle file

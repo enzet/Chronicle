@@ -94,6 +94,10 @@ class Timeline:
         self.objects: Objects = Objects()
         """Collection of event-related objects."""
 
+        self.aliases: dict[str, str] = {}
+        """Aliases declared with `alias <name> = <expansion>` and used as
+        `:<name>`.  They are shared by all files loaded into the timeline."""
+
         self.approximation: Approximation = Approximation()
         """Approximation of the timeline."""
 
@@ -667,7 +671,21 @@ class CommandParser:
         )
         self.path: Path | None = path
         self.context: Context = Context()
-        self.aliases: dict[str, str] = {}
+        self.aliases: dict[str, str] = self.timeline.aliases
+
+    def expand_aliases(self, tokens: list[str]) -> list[str]:
+        """Replace every `:<name>` token with the tokens of its alias."""
+        expanded: list[str] = []
+        for token in tokens:
+            if (
+                not isinstance(token, Quoted)
+                and token.startswith(":")
+                and token[1:] in self.aliases
+            ):
+                expanded.extend(tokenize(self.aliases[token[1:]])[0])
+            else:
+                expanded.append(token)
+        return expanded
 
     def parse_command(
         self, command: str, line_number: int | None = None
@@ -711,17 +729,21 @@ class CommandParser:
 
         if tokens[0] == "alias" and len(tokens) >= 4 and tokens[2] == "=":  # noqa: PLR2004
             # Store alias definition: alias <name> = <expansion>
-            self.aliases[tokens[1]] = join_tokens(tokens[3:])
+            expansion: str = join_tokens(tokens[3:])
+            old: str | None = self.aliases.get(tokens[1])
+            if old is not None and old != expansion:
+                logger.warning(
+                    "Alias `%s` is redeclared: `%s` instead of `%s`.",
+                    tokens[1],
+                    expansion,
+                    old,
+                )
+            self.aliases[tokens[1]] = expansion
             return
 
         # Expand alias usage: any :name token is replaced by its alias body.
-        if any(t.startswith(":") and t[1:] in self.aliases for t in tokens):
-            expanded: list[str] = []
-            for token in tokens:
-                if token.startswith(":") and token[1:] in self.aliases:
-                    expanded.extend(tokenize(self.aliases[token[1:]])[0])
-                else:
-                    expanded.append(token)
+        expanded: list[str] = self.expand_aliases(tokens)
+        if expanded != tokens:
             tokens = expanded
             command = join_tokens(tokens)
 

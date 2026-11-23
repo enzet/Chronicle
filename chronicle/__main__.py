@@ -121,6 +121,52 @@ def main() -> None:
         help="do not write files, exit with code 1 if some file would change",
     )
 
+    collect_parser = sub_parsers.add_parser(
+        "collect",
+        help=(
+            "move Chronicle records from a text file (e.g. a phone note) to "
+            "year files (`<year>.chr` from input files)"
+        ),
+    )
+    collect_parser.add_argument(
+        "file", metavar="FILE", help="text file with records among other text"
+    )
+    collect_parser.add_argument(
+        "--target",
+        metavar="FILE",
+        help="file to move all events to instead of year files",
+    )
+    collect_parser.add_argument(
+        "--objects",
+        metavar="FILE",
+        help=(
+            "file to move object declarations to, default is `objects.chr` "
+            "from input files"
+        ),
+    )
+    collect_parser.add_argument(
+        "--date",
+        metavar="<date>",
+        help=(
+            "date of records before the first date line: `YYYY-MM-DD` or "
+            "`today`"
+        ),
+    )
+    collect_parser.add_argument(
+        "--backup-directory",
+        metavar="DIR",
+        default=str(Path.home() / ".chronicle" / "backup"),
+        help=(
+            "directory for copies of changed files, default is "
+            "`~/.chronicle/backup`"
+        ),
+    )
+    collect_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="only print records that would be moved",
+    )
+
     view_parser = sub_parsers.add_parser("view")
     view_parser.add_argument("--style", default="normal")
     view_parser.add_argument(
@@ -370,6 +416,41 @@ def main() -> None:
             except ChronicleValueError as error:
                 logger.critical("%s", error)
                 sys.exit(1)
+
+    if arguments.command == "collect":
+        from datetime import date, datetime
+
+        from chronicle.collect import (
+            collect,
+            get_objects_target,
+            get_year_targets,
+        )
+
+        initial_date: date | None = None
+        if arguments.date == "today":
+            initial_date = datetime.now().date()
+        elif arguments.date:
+            initial_date = datetime.strptime(arguments.date, "%Y-%m-%d").date()
+        sys.exit(
+            collect(
+                Path(arguments.file).expanduser(),
+                timeline,
+                get_year_targets(arguments.input),
+                Path(arguments.backup_directory).expanduser(),
+                target=(
+                    Path(arguments.target).expanduser()
+                    if arguments.target
+                    else None
+                ),
+                objects=(
+                    Path(arguments.objects).expanduser()
+                    if arguments.objects
+                    else get_objects_target(arguments.input)
+                ),
+                initial_date=initial_date,
+                dry_run=arguments.dry_run,
+            )
+        )
 
     for manager in import_managers:
         manager.process_arguments(arguments, timeline)
