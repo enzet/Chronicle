@@ -261,9 +261,9 @@ class Keys:
 def get_prefixes(class_: type) -> set[str]:
     """Get prefixes of built-in arguments of an event or object class."""
     return {
-        x.prefix
+        prefix
         for x in class_.arguments.arguments  # type: ignore[attr-defined]
-        if x.prefix
+        for prefix in x.get_prefixes()
     }
 
 

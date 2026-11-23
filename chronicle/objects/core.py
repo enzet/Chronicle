@@ -4,6 +4,7 @@ import html
 import json
 import re
 import urllib.parse
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Self, override
@@ -523,6 +524,33 @@ class University(Place):
     )
 
 
+def get_mastodon_link(handle: str) -> str | None:
+    """Get URL of a Mastodon user page from the handle `user@instance`."""
+    user, _, instance = handle.removeprefix("@").partition("@")
+    if not user or not instance:
+        return None
+    return f"https://{instance}/@{user}"
+
+
+SOCIAL_NETWORKS: dict[str, Callable[[str], str | None]] = {
+    "telegram": "https://t.me/{}".format,
+    "whatsapp": "https://wa.me/{}".format,
+    "instagram": "https://www.instagram.com/{}/".format,
+    "facebook": "https://www.facebook.com/{}".format,
+    "mastodon": get_mastodon_link,
+    "x": "https://x.com/{}".format,
+    "bluesky": "https://bsky.app/profile/{}".format,
+    "threads": "https://www.threads.net/@{}".format,
+    "linkedin": "https://www.linkedin.com/in/{}/".format,
+    "github": "https://github.com/{}".format,
+    "youtube": "https://www.youtube.com/@{}".format,
+}
+"""Social networks and messengers: functions that get URLs of user pages, by
+the key of the identifier of a person, e.g. `telegram` for `telegram: alice`.
+Identifiers are written without `@`, except Mastodon handles:
+`mastodon: alice@mastodon.social`."""
+
+
 @dataclass
 class Person(Object):
     """Real human."""
@@ -533,18 +561,20 @@ class Person(Object):
     birthday: Date | None = None
     """Person birthday."""
 
-    telegram: str | None = None
-    """Telegram messenger unique identifier."""
-
-    whatsapp: str | None = None
-    """Whatsapp messenger unique identifier."""
+    social: dict[str, str] = field(default_factory=dict)
+    """Identifiers in social networks and messengers by the network key from
+    `SOCIAL_NETWORKS`, e.g. `{"telegram": "alice"}`."""
 
     prefix: ClassVar[str | None] = "with"
     arguments: ClassVar[Arguments] = (
         Arguments(["person"], "person")
         .add(Argument("name"))
-        .add(Argument("telegram", prefix="telegram:"))
-        .add(Argument("whatsapp", prefix="whatsapp:"))
+        .add(
+            Argument(
+                "social",
+                keyed_prefixes={f"{x}:": x for x in SOCIAL_NETWORKS},
+            )
+        )
         .add_class_argument("birthday", Date)
     )
 
@@ -555,6 +585,16 @@ class Person(Object):
     @override
     def to_string(self) -> str:
         return unwrap_language(self.name) or self.id
+
+    def get_social_link(self, network: str) -> str | None:
+        """Get URL of the person page in the social network or messenger.
+
+        :param network: network name, e.g. `Telegram` or `telegram`
+        """
+        key: str = network.lower()
+        if key not in SOCIAL_NETWORKS or key not in self.social:
+            return None
+        return SOCIAL_NETWORKS[key](self.social[key])
 
 
 SERVICE_NAMES: dict[str, str] = {"duolingo": "Duolingo", "memrise": "Memrise"}

@@ -35,6 +35,7 @@ from chronicle.objects.core import (
     Book,
     Glasses,
     Object,
+    Person,
     Phone,
     Podcast,
     Project,
@@ -715,7 +716,7 @@ def test_multiline_object_and_file(tmp_path: Path) -> None:
     )
     timeline: Timeline = Timeline()
     load_file(timeline, path)
-    assert timeline.objects.objects["alice"].telegram == "alice"
+    assert timeline.objects.objects["alice"].social == {"telegram": "alice"}
     assert timeline.events[0].to_command() == "call to @alice camera"
 
 

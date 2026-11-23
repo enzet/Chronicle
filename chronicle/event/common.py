@@ -1,5 +1,6 @@
 """Common events."""
 
+import html
 import logging
 import re
 from collections.abc import Collection
@@ -497,17 +498,13 @@ class WriteEvent(Event):
                 continue
             if argument.key == "person" and self.service and self.person:
                 name: str | None = unwrap_language(self.person.name)
-                if self.service.name == "Telegram" and self.person.telegram:
-                    text += (
-                        f' to <a href="https://t.me/{self.person.telegram}">'
-                        f"{name}</a>"
-                    )
-                    continue
-                if self.service.name == "WhatsApp" and self.person.whatsapp:
-                    text += (
-                        f' to <a href="https://wa.me/{self.person.whatsapp}">'
-                        f"{name}</a>"
-                    )
+                link: str | None = (
+                    self.person.get_social_link(self.service.name)
+                    if self.service.name
+                    else None
+                )
+                if link:
+                    text += f' to <a href="{html.escape(link)}">{name}</a>'
                     continue
             if hasattr(self, argument.key) and getattr(self, argument.key):
                 string: str = argument.html_printer(

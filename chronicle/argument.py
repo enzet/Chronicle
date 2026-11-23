@@ -37,6 +37,8 @@ def default_pretty_printer(value: Any) -> str:
         return str(value)
     if isinstance(value, set):
         return "(" + ", ".join(value) + ")"
+    if isinstance(value, dict):
+        return ", ".join(f"{key}: {x}" for key, x in value.items())
     return value.to_string()
 
 
@@ -78,6 +80,8 @@ def default_html_printer(objects: Objects | None, value: Any) -> str:
         return str(value)
     if isinstance(value, list):
         return ", ".join(default_html_printer(objects, x) for x in value)
+    if isinstance(value, dict):
+        return html.escape(", ".join(f"{key}: {x}" for key, x in value.items()))
     if isinstance(value, (set, frozenset)):
         return " ".join(
             f'<span class="tag">{html.escape(x.replace("_", " "))}</span>'
@@ -122,6 +126,11 @@ class Argument:
     prefix: str | None = None
     """Prefix word that starts argument value."""
 
+    keyed_prefixes: dict[str, str] | None = None
+    """Prefixes of a dictionary argument and keys of their values.  E.g. with
+    `{"telegram:": "telegram"}`, `telegram: alice` sets the argument value to
+    `{"telegram": "alice"}`.  Used instead of `prefix`."""
+
     patterns: list[re.Pattern] | None = None
     """Value patterns."""
 
@@ -136,6 +145,12 @@ class Argument:
 
     html_printer: Callable = default_html_printer
     """HTML printer."""
+
+    def get_prefixes(self) -> list[str]:
+        """Get all prefix words of the argument."""
+        if self.keyed_prefixes:
+            return list(self.keyed_prefixes)
+        return [self.prefix] if self.prefix else []
 
 
 class Arguments:
@@ -163,20 +178,29 @@ class Arguments:
         main: Argument | None = self.get_main_argument()
         result: dict[str, Any] = {}
         prefixed: Argument | None = None
+        prefix: str = ""
         message: str
 
         for token in tokens:
             if prefixed:
-                result[prefixed.key] = self._load_prefixed(
-                    prefixed, str(token), objects
-                )
+                value: Any = self._load_prefixed(prefixed, str(token), objects)
+                if prefixed.keyed_prefixes:
+                    name: str = prefixed.keyed_prefixes[prefix]
+                    values: dict[str, Any] = result.setdefault(prefixed.key, {})
+                    if name in values:
+                        message = f"Prefix `{prefix}` is used twice."
+                        raise ChronicleArgumentError(message)
+                    values[name] = value
+                else:
+                    result[prefixed.key] = value
                 prefixed = None
                 continue
 
             if not isinstance(token, Quoted):
                 detected: Argument | None = self._detect(token, result, objects)
-                if detected and detected.prefix == token:
+                if detected and token in detected.get_prefixes():
                     prefixed = detected
+                    prefix = token
                     continue
                 if detected:
                     continue
@@ -192,7 +216,7 @@ class Arguments:
             raise ChronicleArgumentError(message)
 
         if prefixed:
-            message = f"No value after prefix `{prefixed.prefix}`."
+            message = f"No value after prefix `{prefix}`."
             raise ChronicleArgumentError(message)
 
         return result
@@ -208,7 +232,7 @@ class Arguments:
         message: str
 
         for argument in self.arguments:
-            if token == argument.prefix:
+            if token in argument.get_prefixes():
                 if detected:
                     message = (
                         f"Token `{token}` is ambiguous, possible arguments: "
@@ -468,6 +492,14 @@ class Arguments:
                 continue
             if not getattr(value, argument.key):
                 continue
+            if argument.keyed_prefixes:
+                values: dict[str, Any] = getattr(value, argument.key)
+                parts += [
+                    f"{prefix} {self._to_token(str(values[name]))}"
+                    for prefix, name in argument.keyed_prefixes.items()
+                    if name in values
+                ]
+                continue
             try:
                 string: str = self._value_to_command_string(
                     argument, getattr(value, argument.key)
@@ -500,7 +532,7 @@ class Arguments:
         if not is_plain_token(value):
             return quote(value)
         if is_free and any(
-            value == argument.prefix
+            value in argument.get_prefixes()
             or any(
                 pattern.fullmatch(value) for pattern in argument.patterns or []
             )

@@ -84,7 +84,7 @@ def get_arguments_patterns(arguments: Arguments) -> list[dict[str, Any]]:
         {"include": "#string"},
     ]
     prefixes: list[str] = sorted(
-        {x.prefix for x in arguments.arguments if x.prefix}
+        {prefix for x in arguments.arguments for prefix in x.get_prefixes()}
     )
     if prefixes:
         patterns.append(

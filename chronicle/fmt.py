@@ -58,10 +58,10 @@ def get_prefixes() -> set[str]:
         x.arguments for x in timeline.prefix_to_class.values()
     ] + [x.arguments for x in timeline.objects.prefix_to_class.values()]
     return {
-        argument.prefix
+        prefix
         for x in arguments
         for argument in x.arguments
-        if argument.prefix
+        for prefix in argument.get_prefixes()
     } | {RECURRENCE_PREFIX}
 
 

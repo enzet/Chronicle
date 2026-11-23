@@ -517,11 +517,72 @@ def test_get_commands_book() -> None:
 
 def test_person_messenger_prefixes() -> None:
     """Person declaration uses full messenger prefixes."""
-    timeline = parse("person @alice = Alice telegram: alice whatsapp: 123")
+    timeline = parse(
+        "person @alice = Alice telegram: alice whatsapp: 123 "
+        "instagram: alice.photos"
+    )
     alice = timeline.objects.objects["alice"]
     assert isinstance(alice, Person)
-    assert alice.telegram == "alice"
-    assert alice.whatsapp == "123"
+    assert alice.social == {
+        "telegram": "alice",
+        "whatsapp": "123",
+        "instagram": "alice.photos",
+    }
+    assert alice.get_social_link("Instagram") == (
+        "https://www.instagram.com/alice.photos/"
+    )
+    assert alice.get_social_link("Telegram") == "https://t.me/alice"
+    assert alice.get_social_link("Mastodon") is None
+
+
+@pytest.mark.parametrize(
+    ("declaration", "network", "link"),
+    [
+        (
+            "facebook: bob.smith",
+            "Facebook",
+            "https://www.facebook.com/bob.smith",
+        ),
+        ("x: bob", "X", "https://x.com/bob"),
+        (
+            "mastodon: bob@mastodon.social",
+            "Mastodon",
+            "https://mastodon.social/@bob",
+        ),
+        (
+            "bluesky: bob.bsky.social",
+            "Bluesky",
+            "https://bsky.app/profile/bob.bsky.social",
+        ),
+        ("github: bob", "GitHub", "https://github.com/bob"),
+    ],
+)
+def test_person_social_links(declaration: str, network: str, link: str) -> None:
+    """Social identifiers give links to user pages."""
+    person = parse(f"person @bob = Bob {declaration}").objects.objects["bob"]
+    assert isinstance(person, Person)
+    assert person.get_social_link(network) == link
+
+
+def test_person_mastodon_without_instance() -> None:
+    """Mastodon handle without an instance gives no link."""
+    person = parse("person @bob = Bob mastodon: bob").objects.objects["bob"]
+    assert isinstance(person, Person)
+    assert person.get_social_link("Mastodon") is None
+
+
+def test_person_social_round_trip() -> None:
+    """Social identifiers are written back with their prefixes."""
+    timeline = parse("person @bob = Bob whatsapp: 123 telegram: bob")
+    assert timeline.objects.objects["bob"].to_command() == (
+        "Bob telegram: bob whatsapp: 123"
+    )
+
+
+def test_person_social_prefix_twice() -> None:
+    """The same social network prefix cannot be used twice."""
+    with pytest.raises(ChronicleParseError, match="used twice"):
+        parse("person @bob = Bob telegram: bob telegram: robert")
 
 
 def test_thing_full_prefixes() -> None:
@@ -594,3 +655,17 @@ def test_text_subclasses_are_hashable() -> None:
     assert hash(Book("a", title="Idiot")) == hash(Text("b", title="Idiot"))
     assert Paper("p").to_string() == "(Unknown paper)"
     assert {Book("a", title="X"): 1}[Book("a", title="X")] == 1
+
+
+def test_write_links_social_page() -> None:
+    """Writing using a messenger links the person page in it."""
+    timeline = parse(
+        "person @bob = Bob instagram: bob.photos\n"
+        "service @instagram = Instagram\n"
+        "2026-01-01\n"
+        "write with @bob using @instagram"
+    )
+    assert (
+        '<a href="https://www.instagram.com/bob.photos/">Bob</a>'
+        in timeline.events[0].to_html(timeline.objects)
+    )

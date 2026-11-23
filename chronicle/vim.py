@@ -102,7 +102,7 @@ def get_arguments_syntax(
     contains: str = f"{name}Arguments"
 
     prefixes: list[str] = sorted(
-        {x.prefix for x in arguments.arguments if x.prefix}
+        {prefix for x in arguments.arguments for prefix in x.get_prefixes()}
     )
     if prefixes:
         syntax += (
