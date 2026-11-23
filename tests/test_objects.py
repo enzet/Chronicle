@@ -669,3 +669,23 @@ def test_write_links_social_page() -> None:
         '<a href="https://www.instagram.com/bob.photos/">Bob</a>'
         in timeline.events[0].to_html(timeline.objects)
     )
+
+
+def test_person_email_and_phone() -> None:
+    """Person may have e-mail and phone number."""
+    timeline: Timeline = Timeline()
+    CommandParser(timeline).parse_command(
+        'person @alice = "Alice" alice@example.com +12025550123 '
+        "mastodon: alice@mastodon.social"
+    )
+    alice = timeline.objects.get_object("alice")
+    assert isinstance(alice, Person)
+    assert alice.email == "alice@example.com"
+    assert alice.phone == "+12025550123"
+    assert alice.social == {"mastodon": "alice@mastodon.social"}
+    assert Person.arguments.to_command_parts(alice) == [
+        "Alice",
+        "mastodon: alice@mastodon.social",
+        "alice@example.com",
+        "+12025550123",
+    ]

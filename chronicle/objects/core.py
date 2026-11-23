@@ -551,6 +551,13 @@ Identifiers are written without `@`, except Mastodon handles:
 `mastodon: alice@mastodon.social`."""
 
 
+EMAIL_PATTERN: re.Pattern = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+"""E-mail address: `<local part>@<domain>`."""
+
+PHONE_PATTERN: re.Pattern = re.compile(r"\+\d+")
+"""Phone number in international format: `+` followed by digits."""
+
+
 @dataclass
 class Person(Object):
     """Real human."""
@@ -560,6 +567,12 @@ class Person(Object):
 
     birthday: Date | None = None
     """Person birthday."""
+
+    email: str | None = None
+    """E-mail address, e.g. `alice@example.com`."""
+
+    phone: str | None = None
+    """Phone number in international format, e.g. `+12025550123`."""
 
     social: dict[str, str] = field(default_factory=dict)
     """Identifiers in social networks and messengers by the network key from
@@ -576,6 +589,20 @@ class Person(Object):
             )
         )
         .add_class_argument("birthday", Date)
+        .add(
+            Argument(
+                "email",
+                patterns=[EMAIL_PATTERN],
+                extractors=[lambda groups: groups(0)],
+            )
+        )
+        .add(
+            Argument(
+                "phone",
+                patterns=[PHONE_PATTERN],
+                extractors=[lambda groups: groups(0)],
+            )
+        )
     )
 
     @classmethod
