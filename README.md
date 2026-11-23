@@ -60,6 +60,37 @@ continues on the next one.
 A `\` inside quotes or a comment does not continue the line. A line ending with
 `\` should be followed by a non-empty line.
 
+### Values
+
+Values in records are recognized by their form, so their order usually does
+not matter:
+
+| Value | Examples | Meaning |
+|---|---|---|
+| Language | `.fr`, `.en` | ISO 639-1 language code |
+| Subject | `~fiction`, `~fiction/mystery`, `~language/de` | category, from general to specific |
+| Tags | `!work`, `!major,fun` | arbitrary comma-separated labels |
+| Season, episode | `s2`, `e15` | TV show season and episode numbers |
+| Interval | `09:00/09:30`, `00:00/45:00` | time of day, or a part of a recording |
+| Duration | `45:00`, `1:52:00` | minutes and seconds, or hours too |
+| Volume | `120/140p`, `30%` | pages or a part of a text |
+| Distance, cost | `5.2km`, `15usd` | number with a unit or a currency code |
+
+An unknown language code is an error. A subject starting with `language`
+names a language, so `learn ~language/fr 30:00` is counted as learning French.
+Objects and many events, e.g. `do`, `program`, `draw`, and `clean`, accept
+tags; the summary counts the time of events tagged `!major` separately.
+
+Some values start with a word or a key, which tells what the value is:
+
+<pre><code><b>watch</b> @<u>twin_peaks</u> s2 e5 .en subs: ru using @<u>netflix</u> place: @<u>home</u>
+<b>speak</b> .fr with @<u>alice</u></code></pre>
+
+Here `.en` is the audio language and `subs: ru` the subtitle language;
+`using` introduces a service, `with` a person, and `place:` a place. When
+records are rewritten, e.g. by `fmt` or `collect`, a prefix stays with its
+value.
+
 ### Recurrence
 
 Any task or planned event may repeat: `every: <period>`.
@@ -113,6 +144,39 @@ Events accept objects of a kind, including more specific kinds:
 
 A reference to an object of another kind, e.g. `read @innerfrench`, is an
 error.
+
+### People
+
+A `person` object may have a name, a birthday, an e-mail, a phone number, and
+identifiers in social networks:
+
+<pre><code><b>person</b> @<u>alice</u> = <i>Alice</i> 12-13 alice@example.com +12025550123 telegram: alice
+<b>person</b> @<u>bob</u> = <i>"Bob Smith"</i> 1990-05-07 mastodon: bob@mastodon.social github: bob</code></pre>
+
+  - A birthday is `yyyy-mm-dd` or, if the year is unknown, `mm-dd`.
+  - An e-mail and a phone number are recognized by their form. A phone number
+    is in international format: `+` followed by digits.
+  - Social network identifiers are written as `<network>: <identifier>`,
+    without `@`, except Mastodon handles, which include the instance. Supported
+    networks are `telegram`, `whatsapp`, `instagram`, `facebook`, `mastodon`,
+    `x`, `bluesky`, `threads`, `linkedin`, `github`, and `youtube`. Each network
+    may be given only once.
+
+A person is referenced with `with`, e.g. `speak .fr with @alice`.
+
+### Aliases
+
+An alias is a short name for a part of a record. `alias <name> = <expansion>`
+declares it, and `:<name>` anywhere in a later record is replaced by the
+expansion:
+
+<pre><code>alias fr = <b>learn</b> ~language/fr
+
+:fr 30:00 <i style="color: green;">-- Same as `learn ~language/fr 30:00`.</i></code></pre>
+
+Aliases declared in one input file can be used in all files loaded after it.
+If an alias is declared again with a different expansion, the new one is
+used, and a warning points to both declarations.
 
 ### Special Commands
 
