@@ -1027,7 +1027,7 @@ class Objects:
             )
             data = object_class.arguments.parse(arguments, self)
         except ChronicleArgumentError as error:
-            message = f"Error parsing command `{command}`: {error}."
+            message = f"Error parsing command `{command}`: {error}"
             raise ChronicleParseError(message) from error
 
         # Create new object.

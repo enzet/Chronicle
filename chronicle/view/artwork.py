@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from rich import box
@@ -266,6 +267,70 @@ class PodcastViewer:
                 Console().print(
                     f"[bold]{podcast.title}[/bold]: {format_episodes(episodes)}"
                 )
+
+    def collect_episodes(self) -> dict[str, list[tuple[datetime, int]]]:
+        """Get numbered episodes listened to, by podcast title.
+
+        Episodes that are not plain numbers are skipped.
+        """
+        episodes: dict[str, list[tuple[datetime, int]]] = defaultdict(list)
+        for event in self.timeline.events:
+            if (
+                isinstance(event, ListenEvent)
+                and isinstance(event.audio, Podcast)
+                and event.episode is not None
+                and str(event.episode).isdigit()
+            ):
+                title: str = event.audio.title or event.audio.id or "?"
+                episodes[title].append(
+                    (event.time.get_moment(), int(event.episode))
+                )
+        return {title: sorted(values) for title, values in episodes.items()}
+
+    def plot_episodes(self, path: Path | None = None, minimum: int = 2) -> None:
+        """Plot episode number over time for every podcast.
+
+        :param path: file to save the plot to, show the plot if `None`
+        :param minimum: show only podcasts with at least this many episodes
+        """
+        from matplotlib import pyplot as plt
+
+        data: dict[str, list[tuple[datetime, int]]] = {
+            title: values
+            for title, values in self.collect_episodes().items()
+            if len(values) >= minimum
+        }
+        if not data:
+            return
+
+        markers: str = "+x|ops*"
+
+        plt.rcParams["font.family"] = "SF Pro"
+        plt.rcParams["font.size"] = 9
+        for position in ("right", "top", "left", "bottom"):
+            plt.rcParams[f"axes.spines.{position}"] = False
+        for axis in ("x", "y"):
+            plt.rcParams[f"{axis}tick.major.size"] = 0
+
+        fig, ax = plt.subplots()
+        for index, (title, values) in enumerate(sorted(data.items())):
+            moments: list[datetime] = [moment for moment, _ in values]
+            ax.plot(
+                moments,  # ty: ignore[invalid-argument-type]
+                [episode for _, episode in values],
+                markers[index % len(markers)],
+                label=title,
+                fillstyle="none",
+            )
+        ax.set_ylim(bottom=0)
+        ax.set_ylabel("episode")
+        ax.legend(loc="upper left", fontsize="small")
+
+        if path:
+            fig.set_size_inches(14, 6)
+            fig.savefig(path)
+        else:
+            plt.show()
 
 
 def normalize(

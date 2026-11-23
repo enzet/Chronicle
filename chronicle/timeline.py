@@ -857,6 +857,9 @@ def load_file(timeline: Timeline, path: Path) -> None:
                 logger.warning(
                     "Skipping line %d: %s", line_number + 1, error.object_id
                 )
+            except ChronicleValueError as error:
+                location_message: str = f"{path}:{line_number + 1}: {error}"
+                raise ChronicleValueError(location_message) from error
     if unknown_types:
         logger.warning(
             "%d unknown types in file `%s`: %s.",

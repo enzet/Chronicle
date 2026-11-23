@@ -239,6 +239,60 @@ def main() -> None:
 
     view_podcasts_parser = view_sub_parsers.add_parser("podcasts")
     view_podcasts_parser.add_argument("--title", default=None, type=str)
+    view_podcasts_parser.add_argument(
+        "--graph",
+        action="store_true",
+        help="plot episode number over time for every podcast",
+    )
+    view_podcasts_parser.add_argument(
+        "--output",
+        metavar="FILE",
+        default=None,
+        help="path to image file to save the graph to",
+    )
+
+    view_fitness_parser = view_sub_parsers.add_parser(
+        "fitness", help="plot fitness, fatigue, and form from cardio events"
+    )
+    view_fitness_parser.add_argument(
+        "--days",
+        type=int,
+        default=365,
+        metavar="<days>",
+        help="show only the last days, 0 for all (default: 365)",
+    )
+    view_fitness_parser.add_argument(
+        "--output",
+        metavar="FILE",
+        default=None,
+        help="path to image file to save the graph to",
+    )
+
+    view_cumulative_parser = view_sub_parsers.add_parser(
+        "cumulative",
+        help="plot cumulative hours of watching, listening, reading",
+    )
+    view_cumulative_parser.add_argument(
+        "--kinds",
+        nargs="+",
+        choices=["watch", "listen", "read"],
+        default=["watch", "listen", "read"],
+        help="event kinds to sum up (default: all)",
+    )
+    view_cumulative_parser.add_argument("--year", default=0, type=int)
+    view_cumulative_parser.add_argument(
+        "--margin",
+        type=float,
+        default=0.0,
+        metavar="<hours>",
+        help="show only languages with more than margin hours",
+    )
+    view_cumulative_parser.add_argument(
+        "--output",
+        metavar="FILE",
+        default=None,
+        help="path to image file to save the graph to",
+    )
 
     view_presence_parser = view_sub_parsers.add_parser(
         "presence", help="days spent in cities and countries"
@@ -313,8 +367,8 @@ def main() -> None:
         for file_name in arguments.input:
             try:
                 load_file(timeline, Path(file_name))
-            except ChronicleValueError:
-                logger.critical("Unknown format of file `%s`.", file_name)
+            except ChronicleValueError as error:
+                logger.critical("%s", error)
                 sys.exit(1)
 
     for manager in import_managers:
@@ -364,7 +418,38 @@ def main() -> None:
             elif arguments.sub_command == "podcasts":
                 from chronicle.view.artwork import PodcastViewer
 
-                PodcastViewer(timeline).print_podcasts()
+                if arguments.graph:
+                    PodcastViewer(timeline).plot_episodes(
+                        Path(arguments.output) if arguments.output else None
+                    )
+                else:
+                    PodcastViewer(timeline).print_podcasts()
+
+            elif arguments.sub_command == "fitness":
+                from chronicle.settings import Settings
+                from chronicle.view.fitness import FitnessViewer
+
+                settings_path = (
+                    Path(arguments.settings)
+                    if arguments.settings
+                    else Path.home() / "program" / "personal" / "settings.json"
+                )
+                viewer = FitnessViewer(timeline, Settings(settings_path))
+                console.print(viewer.get_status())
+                viewer.plot(
+                    Path(arguments.output) if arguments.output else None,
+                    days=arguments.days,
+                )
+
+            elif arguments.sub_command == "cumulative":
+                from chronicle.view.cumulative import CumulativeViewer
+
+                CumulativeViewer(timeline).plot(
+                    arguments.kinds,
+                    year=arguments.year,
+                    margin=arguments.margin,
+                    path=Path(arguments.output) if arguments.output else None,
+                )
 
             elif arguments.sub_command == "presence":
                 from chronicle.view.presence import PresenceViewer
