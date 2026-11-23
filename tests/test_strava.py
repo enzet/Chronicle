@@ -3,7 +3,12 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-from chronicle.event.sport import RunEvent, WalkEvent
+from chronicle.event.sport import (
+    LongboardEvent,
+    RunEvent,
+    WalkEvent,
+    WorkoutEvent,
+)
 from chronicle.harvest.strava import DATE_FORMAT, StravaImporter
 from chronicle.time import local_timezone
 from chronicle.timeline import Timeline, load_file
@@ -28,11 +33,15 @@ def to_strava_date(local: str) -> str:
 
 
 def import_strava(
-    tmp_path: Path, chronicle_text: str, rows: list[tuple[str, str, int, float]]
+    tmp_path: Path,
+    chronicle_text: str,
+    rows: list[tuple[str, str, int, float]],
+    names: list[str] | None = None,
 ) -> Timeline:
     """Load Chronicle text and import Strava activities on top of it.
 
     :param rows: activities as (local start, type, moving seconds, meters)
+    :param names: activity names, `Name` by default
     """
     chronicle_path: Path = tmp_path / "sport.chr"
     chronicle_path.write_text(chronicle_text, encoding="utf-8")
@@ -42,7 +51,8 @@ def import_strava(
     lines: list[str] = [HEADER]
     for index, (start, activity_type, moving, distance) in enumerate(rows):
         lines.append(
-            f'{index},"{to_strava_date(start)}",Name,{activity_type},'
+            f'{index},"{to_strava_date(start)}",'
+            f"{names[index] if names else 'Name'},{activity_type},"
             f"{moving},{distance / 1000:.2f},{moving}.0,{moving}.0,"
             f"{distance},100.0"
         )
@@ -185,3 +195,33 @@ def test_not_duplicate_other_day(tmp_path: Path) -> None:
         [("2026-11-21 16:07", "Run", 1689, 4031.7)],
     )
     assert len(timeline.events) == 2  # noqa: PLR2004
+
+
+def test_longboard_by_name(tmp_path: Path) -> None:
+    """Activities named `Longboarding` are longboarding of any type."""
+    timeline: Timeline = import_strava(
+        tmp_path,
+        "",
+        [
+            ("2022-07-26 20:39", "Skateboard", 1728, 5020.3),
+            ("2022-07-16 16:03", "Snowboard", 14173, 23470.7),
+            ("2022-07-09 18:53", "Snowboard", 6508, 14890.4),
+        ],
+        names=["Longboarding", "Longboarding ", "140 bpm"],
+    )
+    assert [type(event) for event in timeline.events] == [
+        LongboardEvent,
+        LongboardEvent,
+    ]
+
+
+def test_workout(tmp_path: Path) -> None:
+    """General workout is imported with duration and energy."""
+    timeline: Timeline = import_strava(
+        tmp_path, "", [("2020-12-06 15:54", "Workout", 975, 0.0)]
+    )
+    (workout,) = timeline.events
+    assert isinstance(workout, WorkoutEvent)
+    assert workout.duration is not None
+    assert workout.duration.delta.total_seconds() == 975  # noqa: PLR2004
+    assert workout.energy == 100.0  # noqa: PLR2004

@@ -5,7 +5,7 @@ import csv
 import io
 import logging
 import zipfile
-from collections import Counter
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -15,11 +15,13 @@ from chronicle.duplicates import ActivityDuplicateDetector, DuplicateDetector
 from chronicle.event.sport import (
     CyclingEvent,
     HikeEvent,
+    LongboardEvent,
     MoveEvent,
     RunEvent,
     SportEvent,
     SwimEvent,
     WalkEvent,
+    WorkoutEvent,
 )
 from chronicle.harvest.core import Importer, ImportManager
 from chronicle.time import Moment, Time, Timedelta, local_timezone
@@ -29,6 +31,9 @@ logger: logging.Logger = logging.getLogger(__name__)
 
 ACTIVITIES_FILE_NAME: str = "activities.csv"
 """Name of the activity table inside the Strava export archive."""
+
+ACTIVITY_URL: str = "https://www.strava.com/activities/"
+"""Prefix of Strava activity URL, followed by activity ID."""
 
 DATE_FORMAT: str = "%b %d, %Y, %I:%M:%S %p"
 """Format of the `Activity Date` column, e.g. `Nov 23, 2026, 12:24:02 PM`."""
@@ -50,8 +55,16 @@ SPORT_EVENT_CLASSES: dict[str, type[SportEvent]] = {
     "VirtualRide": CyclingEvent,
     "Virtual Ride": CyclingEvent,
     "E-Bike Ride": CyclingEvent,
+    "Workout": WorkoutEvent,
 }
 """Strava activity types mapped to sport events without distance."""
+
+LONGBOARD_NAMES: set[str] = {"longboard", "longboarding"}
+"""Activity names (lowercase) of longboarding.
+
+Strava has no longboarding type, so such activities are recorded as
+`Skateboard`, `Snowboard`, or other types, and are recognized by name.
+"""
 
 
 class StravaImportManager(ImportManager):
@@ -76,6 +89,16 @@ class StravaImportManager(ImportManager):
     ) -> None:
         if arguments.import_strava:
             StravaImporter(Path(arguments.import_strava)).import_into(timeline)
+
+
+def _warn_skipped(reason: str, descriptions: list[str]) -> None:
+    """Warn about skipped activities, listing them one per line."""
+    logger.warning(
+        "Skipped %d Strava activities %s:%s",
+        len(descriptions),
+        reason,
+        "".join(f"\n    {description}" for description in descriptions),
+    )
 
 
 def _get_float(row: list[str], index: int) -> float | None:
@@ -134,33 +157,45 @@ class StravaImporter(Importer):
 
         date_index: int = index("Activity Date")
         type_index: int = index("Activity Type")
+        name_index: int = index("Activity Name")
         elapsed_index: int = index("Elapsed Time", 1)
         moving_index: int = index("Moving Time")
         distance_index: int = index("Distance", 1)
         calories_index: int = index("Calories")
 
-        skipped: Counter[str] = Counter()
-        empty: int = 0
+        id_index: int = index("Activity ID")
+
+        skipped: defaultdict[str, list[str]] = defaultdict(list)
+        empty: list[str] = []
 
         for row in rows[1:]:
-            activity_type: str = row[type_index]
-            event_class: type[SportEvent] | None = MOVE_EVENT_CLASSES.get(
-                activity_type
-            ) or SPORT_EVENT_CLASSES.get(activity_type)
-            if not event_class:
-                skipped[activity_type] += 1
-                continue
-
             # Strava exports dates in UTC.
             start: datetime = (
                 datetime.strptime(row[date_index], DATE_FORMAT)
                 .replace(tzinfo=UTC)
                 .astimezone(local_timezone)
             )
+            description: str = (
+                f"{start:%Y-%m-%d %H:%M} {row[type_index]} "
+                f"`{row[name_index].strip()}` "
+                f"{ACTIVITY_URL}{row[id_index]}"
+            )
+            activity_type: str = row[type_index]
+            event_class: type[SportEvent] | None
+            if row[name_index].strip().lower() in LONGBOARD_NAMES:
+                event_class = LongboardEvent
+            else:
+                event_class = MOVE_EVENT_CLASSES.get(
+                    activity_type
+                ) or SPORT_EVENT_CLASSES.get(activity_type)
+            if not event_class:
+                skipped[activity_type].append(description)
+                continue
+
             elapsed: float = _get_float(row, elapsed_index) or 0.0
             if not elapsed and not _get_float(row, distance_index):
                 # Broken activity without elapsed time and distance.
-                empty += 1
+                empty.append(description)
                 continue
             time: Time = Time.from_moments(
                 Moment.from_datetime(start),
@@ -181,20 +216,19 @@ class StravaImporter(Importer):
                     distance=_get_float(row, distance_index),
                     kilocalories=calories,
                 )
+            elif issubclass(event_class, WorkoutEvent):
+                event = event_class(
+                    time=time,
+                    source=row,
+                    duration=Timedelta(delta=timedelta(seconds=elapsed)),
+                    energy=calories,
+                )
             else:
                 event = event_class(time=time, source=row, energy=calories)
 
             timeline.events.append(event)
 
         if empty:
-            logger.warning(
-                "Skipped %d Strava activities without time and distance.",
-                empty,
-            )
-
-        for activity_type, count in skipped.most_common():
-            logger.warning(
-                "Skipped %d Strava activities of type `%s`.",
-                count,
-                activity_type,
-            )
+            _warn_skipped("without time and distance", empty)
+        for activity_type, descriptions in skipped.items():
+            _warn_skipped(f"of type `{activity_type}`", descriptions)

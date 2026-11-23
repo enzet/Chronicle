@@ -201,6 +201,29 @@ class PingPongEvent(SportEvent):
 
 
 @dataclass
+class WorkoutEvent(SportEvent):
+    """Event representing a general workout without specified exercises.
+
+    E.g. `workout 16:15 57kcal`.
+    """
+
+    duration: Timedelta | None = None
+    """Workout time."""
+
+    arguments: ClassVar[Arguments] = SportEvent.arguments.replace(
+        ["workout"], "workout"
+    ).add_class_argument("duration", Timedelta)
+
+    @override
+    def register_summary(
+        self, summary: Summary, ratio: float = 1.0, *, is_main: bool = True
+    ) -> None:
+        super().register_summary(summary, ratio, is_main=is_main)
+        if is_main:
+            summary.register_sport_session()
+
+
+@dataclass
 class KickScooterEvent(SportEvent):
     """Event representing using a kick scooter."""
 
