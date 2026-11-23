@@ -19,6 +19,7 @@ from chronicle.errors import (
     ChronicleError,
     ChronicleUnknownTypeError,
     ChronicleValueError,
+    SourceLocation,
 )
 from chronicle.event.common import PayEvent, SleepEvent, WeightEvent
 from chronicle.event.core import Event
@@ -38,7 +39,6 @@ from chronicle.time import (
 )
 from chronicle.tokens import (
     Quoted,
-    is_continued,
     join_lines,
     join_tokens,
     tokenize,
@@ -137,6 +137,7 @@ class Timeline:
         is_planned: bool = False,
         is_scheduled: bool = False,
         comment: str | None = None,
+        location: SourceLocation | None = None,
     ) -> None:
         """Parse string command describing an event.
 
@@ -148,6 +149,7 @@ class Timeline:
         :param is_scheduled: whether the event is planned with `>>>`: it is
             stored in `tasks` instead of `events`
         :param comment: text of the comment after the event command
+        :param location: location of the record in a Chronicle file
         """
         if not command.strip():
             return
@@ -215,6 +217,7 @@ class Timeline:
             event.is_task = is_task
             event.is_planned = is_planned or is_scheduled
             event.comment = comment
+            event.location = location
             if is_scheduled:
                 self.tasks.append(event)
                 return
@@ -690,6 +693,8 @@ class CommandParser:
         self.aliases: dict[str, str] = self.timeline.aliases
         self.warn: Callable[[ChronicleError, int | None], None] = _log_warning
         """Handler of non-fatal problems: the error and the line number."""
+        self.lines: list[str] | None = None
+        """Lines of the parsed file, used to store locations of events."""
 
     def expand_aliases(self, tokens: list[str]) -> list[str]:
         """Replace every `:<name>` token with the tokens of its alias."""
@@ -820,6 +825,13 @@ class CommandParser:
                 path=self.path,
                 line_number=line_number,
                 comment=comment,
+                location=(
+                    SourceLocation(self.path, line_number, self.lines)
+                    if self.path is not None
+                    and self.lines is not None
+                    and line_number is not None
+                    else None
+                ),
             )
         except ChronicleError as error:
             if not is_scheduled:
@@ -911,6 +923,7 @@ def load_file(timeline: Timeline, path: Path) -> None:
     parser.warn = warn
     with path.open(encoding="utf-8") as input_file:
         lines: list[str] = [x.rstrip("\r\n") for x in input_file]
+    parser.lines = lines
     for line_number, command in join_lines(lines, f"`{path}`"):
         try:
             parser.parse_command(command, line_number)
@@ -939,9 +952,4 @@ def _set_location(
 ) -> None:
     """Store location of the record that caused the error."""
 
-    end: int = line_number
-    while end < len(lines) - 1 and is_continued(lines[end]):
-        end += 1
-    error.path = path
-    error.line_number = line_number
-    error.source = lines[line_number : end + 1]
+    SourceLocation(path, line_number, lines).apply(error)

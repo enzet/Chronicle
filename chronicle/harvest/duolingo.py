@@ -87,11 +87,11 @@ class DuolingoImportManager(ImportManager):
 
         if arguments.import_duolingo:
             file_path = Path(arguments.import_duolingo)
-            DuolingoImporter(file_path).import_data(timeline)
+            DuolingoImporter(file_path).import_into(timeline)
 
         if arguments.import_duome:
             file_path = Path(arguments.import_duome)
-            DuomeImporter(file_path).import_data(timeline)
+            DuomeImporter(file_path).import_into(timeline)
 
 
 @dataclass

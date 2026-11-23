@@ -35,7 +35,7 @@ class AppleHealthImportManager(ImportManager):
     ) -> None:
         if arguments.import_apple_health:
             file_path: Path = Path(arguments.import_apple_health)
-            AppleHealthImporter(file_path).import_data(timeline)
+            AppleHealthImporter(file_path).import_into(timeline)
 
 
 @dataclass

@@ -13,6 +13,7 @@ from chronicle.argument import Arguments
 from chronicle.errors import (
     ChronicleArgumentError,
     ChronicleObjectNotFoundError,
+    SourceLocation,
 )
 from chronicle.keys import format_value
 from chronicle.objects.core import Objects, camel_to_snake
@@ -60,12 +61,27 @@ class Event:
     fields: dict[str, Any] = field(default_factory=dict)
     """Values of user-defined keys, see `chronicle.keys`."""
 
+    location: SourceLocation | None = field(
+        default=None, compare=False, repr=False
+    )
+    """Location of the record in a Chronicle file, if the event is loaded from
+    one."""
+
     def __post_init__(self) -> None:
         assert self.time
 
     arguments: ClassVar[Arguments] = Arguments(
         ["event"], "event"
     ).add_class_argument("tags", Tags)
+
+    check_duplicates: ClassVar[bool] = True
+    """Whether two events of this type with the same main argument cannot
+    happen at the same time.  See `chronicle.duplicates`."""
+
+    duplicate_keys: ClassVar[tuple[str, ...]] = ()
+    """Arguments that distinguish events of the same type with the same main
+    argument at the same time, e.g. episodes watched in one session.  See
+    `chronicle.duplicates`."""
 
     @classmethod
     def parse_command(

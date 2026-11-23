@@ -535,6 +535,9 @@ class BuyEvent(Event):
     cost: Cost | None = None
     """Cost of the purchase."""
 
+    # The same item may be bought several times in one purchase.
+    check_duplicates: ClassVar[bool] = False
+
     arguments: ClassVar[Arguments] = (
         Arguments(["buy"], "buy")
         .add(Argument("object_"))

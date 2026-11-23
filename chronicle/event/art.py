@@ -82,6 +82,13 @@ class ListenEvent(Event):
     part: str | None = None
     """Part, chapter, or lecture of an audiobook, e.g. `38` or `Socrates`."""
 
+    duplicate_keys: ClassVar[tuple[str, ...]] = (
+        "season",
+        "episode",
+        "volume",
+        "part",
+    )
+
     arguments: ClassVar[Arguments] = (
         Arguments(["listen"], "listen")
         .add_object_argument("audio", Audio)
@@ -532,6 +539,8 @@ class WatchEvent(Event):
 
     year: int | None = None
     """Year of the movie or episode release."""
+
+    duplicate_keys: ClassVar[tuple[str, ...]] = ("season", "episode")
 
     arguments: ClassVar[Arguments] = (
         Arguments(["watch"], "watch")

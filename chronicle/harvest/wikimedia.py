@@ -49,7 +49,7 @@ class WikimediaImportManager(ImportManager):
                 username=username,
                 cache_path=Path(arguments.cache_path),
                 cache_only=arguments.cache_only,
-            ).import_data(timeline)
+            ).import_into(timeline)
 
 
 @dataclass

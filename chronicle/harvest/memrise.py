@@ -110,7 +110,7 @@ class MemriseImportManager(ImportManager):
     ) -> None:
         if arguments.import_memrise:
             file_path: Path = Path(arguments.import_memrise)
-            MemriseImporter(file_path).import_data(timeline)
+            MemriseImporter(file_path).import_into(timeline)
 
 
 @dataclass

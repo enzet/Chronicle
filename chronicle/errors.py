@@ -2,12 +2,41 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from chronicle.event.core import Event
+
+
+@dataclass(frozen=True)
+class SourceLocation:
+    """Location of a record in a Chronicle file."""
+
+    path: Path
+    """Path to the file."""
+
+    line_number: int
+    """0-based number of the first source line of the record."""
+
+    lines: list[str] = field(compare=False, repr=False)
+    """All lines of the file (shared between records of the file)."""
+
+    def __str__(self) -> str:
+        return f"{self.path}:{self.line_number + 1}"
+
+    def apply(self, error: ChronicleError) -> None:
+        """Store the location in the error to show the source of the record."""
+        from chronicle.tokens import is_continued
+
+        end: int = self.line_number
+        while end < len(self.lines) - 1 and is_continued(self.lines[end]):
+            end += 1
+        error.path = self.path
+        error.line_number = self.line_number
+        error.source = self.lines[self.line_number : end + 1]
 
 
 class ChronicleError(Exception):

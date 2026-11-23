@@ -41,7 +41,7 @@ class GitImportManager(ImportManager):
         if arguments.import_git:
             author: str | None = getattr(arguments, "git_author", None)
             for path_str in arguments.import_git:
-                GitImporter(Path(path_str), author).import_data(timeline)
+                GitImporter(Path(path_str), author).import_into(timeline)
 
 
 @dataclass

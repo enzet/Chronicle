@@ -33,7 +33,7 @@ class ArcImportManager(ImportManager):
             file_path: Path = Path(arguments.import_arc)
             ArcImporter(
                 file_path, cache_path=Path(arguments.cache_path)
-            ).import_data(timeline)
+            ).import_into(timeline)
 
 
 @dataclass

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, TextIO
 from rich.console import Console
 
 from chronicle.diagnostic import print_error
+from chronicle.duplicates import check_simultaneous
 from chronicle.errors import ChronicleError
 from chronicle.harvest.apple_health import AppleHealthImportManager
 from chronicle.harvest.arc import ArcImportManager
@@ -419,6 +420,8 @@ def main() -> None:
             except ChronicleError as error:
                 print_error(error)
                 sys.exit(1)
+        for warning in check_simultaneous(timeline.events):
+            print_error(warning, severity="warning")
 
     if arguments.command == "collect":
         from datetime import date, datetime

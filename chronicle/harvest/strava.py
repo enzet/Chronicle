@@ -9,8 +9,9 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import override
+from typing import ClassVar, override
 
+from chronicle.duplicates import ActivityDuplicateDetector, DuplicateDetector
 from chronicle.event.sport import (
     CyclingEvent,
     HikeEvent,
@@ -74,7 +75,7 @@ class StravaImportManager(ImportManager):
         arguments: argparse.Namespace, timeline: Timeline
     ) -> None:
         if arguments.import_strava:
-            StravaImporter(Path(arguments.import_strava)).import_data(timeline)
+            StravaImporter(Path(arguments.import_strava)).import_into(timeline)
 
 
 def _get_float(row: list[str], index: int) -> float | None:
@@ -94,6 +95,10 @@ class StravaImporter(Importer):
 
     path: Path
     """Path to the export ZIP archive or to the extracted `activities.csv`."""
+
+    duplicate_detector: ClassVar[type[DuplicateDetector]] = (
+        ActivityDuplicateDetector
+    )
 
     def _read_rows(self) -> list[list[str]]:
         if zipfile.is_zipfile(self.path):
@@ -135,6 +140,7 @@ class StravaImporter(Importer):
         calories_index: int = index("Calories")
 
         skipped: Counter[str] = Counter()
+        empty: int = 0
 
         for row in rows[1:]:
             activity_type: str = row[type_index]
@@ -152,6 +158,10 @@ class StravaImporter(Importer):
                 .astimezone(local_timezone)
             )
             elapsed: float = _get_float(row, elapsed_index) or 0.0
+            if not elapsed and not _get_float(row, distance_index):
+                # Broken activity without elapsed time and distance.
+                empty += 1
+                continue
             time: Time = Time.from_moments(
                 Moment.from_datetime(start),
                 Moment.from_datetime(start + timedelta(seconds=elapsed)),
@@ -173,7 +183,14 @@ class StravaImporter(Importer):
                 )
             else:
                 event = event_class(time=time, source=row, energy=calories)
+
             timeline.events.append(event)
+
+        if empty:
+            logger.warning(
+                "Skipped %d Strava activities without time and distance.",
+                empty,
+            )
 
         for activity_type, count in skipped.most_common():
             logger.warning(
