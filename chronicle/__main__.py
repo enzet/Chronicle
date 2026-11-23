@@ -16,6 +16,7 @@ from chronicle.harvest.arc import ArcImportManager
 from chronicle.harvest.duolingo import DuolingoImportManager
 from chronicle.harvest.git import GitImportManager
 from chronicle.harvest.memrise import MemriseImportManager
+from chronicle.harvest.strava import StravaImportManager
 from chronicle.harvest.wikimedia import WikimediaImportManager
 from chronicle.textmate import get_textmate_grammar
 from chronicle.timeline import Timeline, load_file
@@ -69,6 +70,7 @@ def main() -> None:
         DuolingoImportManager,
         GitImportManager,
         MemriseImportManager,
+        StravaImportManager,
     ]
 
     for manager in import_managers:
