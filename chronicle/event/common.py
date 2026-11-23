@@ -586,12 +586,16 @@ class SpeakEvent(Event):
     service: Service | None = None
     """Service used to speak, e.g. ChatGPT."""
 
+    person: Person | None = None
+    """Person you were speaking with."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["speak"], "speak")
         .add_class_argument("language", Language)
         .add_class_argument("duration", Timedelta)
         .add_object_argument("place", Place)
         .add_object_argument("service", Service)
+        .add_object_argument("person", Person)
     )
 
     @override

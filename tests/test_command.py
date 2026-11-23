@@ -18,6 +18,7 @@ from chronicle.event.common import (
     LearnEvent,
     ProgramEvent,
     SleepEvent,
+    SpeakEvent,
 )
 from chronicle.event.core import Event, Objects
 from chronicle.event.sport import (
@@ -814,3 +815,29 @@ def test_listen_wrong_object() -> None:
     """Listen event accepts only audio."""
     with pytest.raises(ChronicleObjectTypeError, match="expected `Audio`"):
         parse("book idiot = Idiot\n2000-01-01\nlisten @idiot")
+
+
+def test_speak_with_person() -> None:
+    """Speak event with a person after the `with` prefix."""
+    timeline: Timeline = parse(
+        "person @anna = Anna\n2000-01-01\nspeak .fr with @anna 1:00:00"
+    )
+    event: Event = timeline.events[0]
+    assert isinstance(event, SpeakEvent)
+    assert isinstance(event.person, Person)
+    assert event.person.name == "Anna"
+    assert event.language == Language("fr")
+    assert event.to_command().endswith("with @anna")
+
+
+def test_alias_is_shared_between_files(tmp_path: Path) -> None:
+    """Alias declared in one file is used in another one."""
+    aliases: Path = tmp_path / "aliases.chr"
+    events: Path = tmp_path / "events.chr"
+    aliases.write_text("alias run5 = run 5km\n")
+    events.write_text("2000-01-01\n:run5\n")
+    timeline: Timeline = Timeline()
+    load_file(timeline, aliases)
+    load_file(timeline, events)
+    assert len(timeline.events) == 1
+    assert isinstance(timeline.events[0], RunEvent)
