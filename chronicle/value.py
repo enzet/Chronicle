@@ -419,7 +419,8 @@ class Date(Value):
     """Year."""
 
     patterns: ClassVar[list[re.Pattern]] = [
-        re.compile(r"(?P<y>\d{4})?-(?P<m>\d{2})-(?P<d>\d{2})")
+        # `YYYY-MM-DD`, `MM-DD` (without year), or legacy `-MM-DD`.
+        re.compile(r"(?:(?P<y>\d{4})-|-)?(?P<m>\d{2})-(?P<d>\d{2})")
     ]
     extractors: ClassVar[list[Callable]] = [
         lambda groups: Date(
@@ -428,6 +429,15 @@ class Date(Value):
             year=int(groups("y")) if groups("y") else None,
         )
     ]
+
+    def to_string(self) -> str:
+        """Get string representation: `YYYY-MM-DD` or `MM-DD`."""
+        month_day: str = f"{self.month:02d}-{self.day:02d}"
+        return f"{self.year:04d}-{month_day}" if self.year else month_day
+
+    def to_command(self) -> str:
+        """Get command representation: `YYYY-MM-DD` or `MM-DD`."""
+        return self.to_string()
 
 
 @dataclass
