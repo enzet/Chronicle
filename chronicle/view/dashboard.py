@@ -1155,7 +1155,8 @@ def bullet_html(metric: MetricData) -> str:
     The bar shows the moving average the score is computed from. It is split
     into pieces at hard and soft limits: a light gray track for every zone
     between limits, filled with the color of the score the average gives. A
-    vertical line marks today's value. If planned events for today change
+    small white circle marks the goal, and a vertical line marks today's
+    value. If planned events for today change
     the value, the value and the average as if they were done are drawn
     semi-transparent.
     """
@@ -1239,6 +1240,8 @@ def bullet_html(metric: MetricData) -> str:
         if planned_average is not None:
             parts.append(bar(planned_average, start, end, "fill planned"))
         parts.append(bar(average, start, end, "fill"))
+        if goal is not None:
+            parts.append(mark(goal, start, end, "goal"))
         if planned is not None:
             parts.append(mark(planned, start, end, "mark planned"))
         parts.append(mark(metric.today, start, end, "mark"))

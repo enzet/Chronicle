@@ -109,6 +109,11 @@ a { color: var(--link); text-decoration: none; }
 }
 /* Values as if all planned events for today were done. */
 .bullet .fill.planned { position: absolute; left: 0; top: 0; opacity: .5; }
+/* Goal value. */
+.bullet .goal {
+  position: absolute; top: 50%; width: 3px; height: 3px;
+  margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: #ffffff;
+}
 /* Today's value. */
 .bullet .mark {
   position: absolute; top: -4px; bottom: -4px; width: 2px;
