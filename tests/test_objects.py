@@ -367,6 +367,31 @@ def test_project_parse() -> None:
     assert objects["linux"].language == ProgrammingLanguage("c")
 
 
+def test_objects_parse_tags() -> None:
+    """Objects of any class accept tags."""
+    timeline = parse(
+        """
+        project @linux = Linux .c !work
+        coat @coat = Coat !winter,warm
+        person @alice = Alice !friend
+        dish @soup = Soup !home
+        """
+    )
+    objects = timeline.objects.objects
+    assert objects["linux"].tags == {"work"}
+    assert objects["coat"].tags == {"winter", "warm"}
+    assert objects["alice"].tags == {"friend"}
+    assert objects["soup"].tags == {"home"}
+    assert objects["linux"].to_command() == "Linux .c !work"
+
+
+def test_object_classes_have_one_tags_argument() -> None:
+    """Every object class has exactly one tags argument."""
+    for class_ in Objects.get_classes(Object):
+        keys = [x.key for x in class_.arguments.arguments]
+        assert keys.count("tags") == 1, class_.__name__
+
+
 def test_thing_parse_rose_color() -> None:
     """Rose is not a web color name, but is supported as a thing color."""
     timeline = parse("thing @scarf = rose Scarf")

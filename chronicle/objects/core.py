@@ -109,6 +109,13 @@ class Object:
     def __hash__(self) -> int:
         return hash(self.id)
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Make every object class accept tags, e.g. `!work`."""
+        super().__init_subclass__(**kwargs)
+        arguments: Arguments | None = cls.__dict__.get("arguments")
+        if arguments and all(x.key != "tags" for x in arguments.arguments):
+            arguments.add_class_argument("tags", Tags)
+
     def to_reference(self) -> str:
         """Get command representation of the object as an event argument."""
         return self.inline_value or f"@{self.id}"
