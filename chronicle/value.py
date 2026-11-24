@@ -123,7 +123,7 @@ COLOR_SCHEME_DARK_BLUE: list[Color] = [
 
 @dataclass
 class Language(Value):
-    """Natural language of text, speach, or song."""
+    """Natural language of text, speech, or song, e.g. `.en`."""
 
     code: str
     """ISO 639-1 language code."""
@@ -328,7 +328,7 @@ class Recurrence(Value):
 
 @dataclass
 class Tags(Value):
-    """Arbitrary user tag set."""
+    """Arbitrary user tag set, e.g. `!work` or `!major,fun`."""
 
     tags: set[str]
     """Tag values."""
@@ -442,7 +442,7 @@ class Date(Value):
 
 @dataclass
 class Interval(Value):
-    """Time interval in seconds."""
+    """Time interval in seconds, e.g. `09:00/09:30` or `00:00/45:00`."""
 
     start: Timedelta | None = None
     """Start of the interval."""
@@ -911,7 +911,7 @@ def _num(value: float | None) -> str:
 
 @dataclass
 class Volume(Value):
-    """Partial volume of some object, e.g. book."""
+    """Partial volume of some object, e.g. book: `120/140p` or `30%`."""
 
     value: float | None = None
     """Current volume value, e.g. how many pages have been read."""
@@ -1110,7 +1110,7 @@ class Volume(Value):
 
 @dataclass
 class AudiobookVolume(Value):
-    """Partial volume of some object, e.g. book."""
+    """Partial volume of an audiobook, e.g. `0/13%`."""
 
     from_: float | None = None
     """Interval start."""

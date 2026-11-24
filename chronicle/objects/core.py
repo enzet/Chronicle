@@ -429,6 +429,7 @@ class Airport(Place):
             patterns=[re.compile(r"(@[a-zA-Z0-9_]+)")],
             loader=lambda value, objects: objects.objects.get(value[1:]),
             command_printer=lambda x: f"@{x.id}",
+            value_class=City,
         )
     )
 

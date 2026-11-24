@@ -289,7 +289,7 @@ class MalformedTimeError(Exception):
 
 @dataclass
 class Timedelta:
-    """Time delta."""
+    """Time delta, e.g. `45:00` or `1:52:00`."""
 
     delta: timedelta = timedelta()
 

@@ -146,6 +146,10 @@ class Argument:
     html_printer: Callable = default_html_printer
     """HTML printer."""
 
+    value_class: type | None = None
+    """Class of the argument value: a value class or an object class.  Used
+    for documentation."""
+
     def get_prefixes(self) -> list[str]:
         """Get all prefix words of the argument."""
         if self.keyed_prefixes:
@@ -340,7 +344,7 @@ class Arguments:
             command representation only; by default, `format` static method
             of the value class is used if it exists
         """
-        argument: Argument = Argument(name)
+        argument: Argument = Argument(name, value_class=class_)
         if printer is not None:
             argument.pretty_printer = printer
             argument.command_printer = printer
@@ -419,6 +423,7 @@ class Arguments:
             command_printer=to_command,
             html_printer=lambda objects, value: value.to_argument_html(objects),
             prefix=prefix or class_.prefix,
+            value_class=class_,
         )
         if is_insert:
             self.arguments.insert(0, argument)

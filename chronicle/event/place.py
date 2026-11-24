@@ -50,6 +50,7 @@ class PlaceEvent(Event):
                 "place",
                 loader=load_place,
                 command_printer=lambda x: x.to_reference(),
+                value_class=Place,
             )
         )
         .add(

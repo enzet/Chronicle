@@ -125,6 +125,18 @@ def main() -> None:
         help="do not write files, exit with code 1 if some file would change",
     )
 
+    doc_parser = sub_parsers.add_parser(
+        "doc",
+        help="generate reference documentation of events and objects in Moire",
+    )
+    doc_parser.add_argument(
+        "-o",
+        "--output",
+        metavar="FILE",
+        default="output/reference.moi",
+        help="output Moire file, default is `output/reference.moi`",
+    )
+
     collect_parser = sub_parsers.add_parser(
         "collect",
         help=(
@@ -412,6 +424,20 @@ def main() -> None:
             ensure_ascii=False,
         )
         output_file.write("\n")
+
+    if arguments.command == "doc":
+        from chronicle.doc import DocumentationGenerator
+
+        output_path: Path = Path(arguments.output)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(
+            DocumentationGenerator(
+                timeline.prefix_to_class.values(),
+                timeline.objects.prefix_to_class.values(),
+            ).generate()
+        )
+        logger.warning("Documentation is written to `%s`.", output_path)
+        sys.exit(0)
 
     if arguments.input:
         for file_name in arguments.input:
