@@ -578,6 +578,26 @@ class SquatsEvent(
 
 
 @dataclass
+class BulgarianSplitSquatsEvent(
+    ExerciseEvent,
+    command="bulgarian_split_squats",
+    muscle_groups={
+        "legs/quads": 0.45,
+        "legs/glutes": 0.4,
+        "legs/adductors": 0.15,
+    },
+    equipment={"bench"},
+    kcal_per_kg_rep=0.061,  # ROM ~0.5 m
+):
+    """Event representing Bulgarian split squats (rear foot elevated).
+
+    Repetitions are counted per leg.
+    """
+
+    bodyweight_fraction: ClassVar[float | None] = 0.75
+
+
+@dataclass
 class ChinUpsEvent(
     ExerciseEvent,
     command="chin_ups",
