@@ -35,7 +35,7 @@ GROUP_GAP: int = 8
 _STYLE: str = """
 :root { --bg: #f5f5f7; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #000000; }
+  :root { --bg: #000000; --inactive: #48484a; }
 }
 body { margin: 0; padding: 16px; background: var(--bg); }
 .scroll { overflow-x: auto; }

@@ -860,8 +860,11 @@ def _mix(
     )
 
 
-INACTIVE_COLOR: str = "#cccccc"
-"""Color of days without a meaningful score, e.g. out of tracked periods."""
+INACTIVE_COLOR: str = "var(--inactive, #cccccc)"
+"""Color of days without a meaningful score, e.g. out of tracked periods.
+
+Pages may redefine `--inactive`, e.g. for the dark mode.
+"""
 
 
 def r_color(r: float | None) -> str:
@@ -914,8 +917,16 @@ def daily_r(metric: MetricData, days: int) -> list[float | None]:
                 else metric.thresholds
             )
             # Zero usually means nothing was logged, unless zero is the goal,
-            # e.g. for smoking.
-            if smoothed[index] == 0.0 and thresholds.goal != 0:
+            # e.g. for smoking, or values below the goal are not punished,
+            # e.g. for added sugar.
+            if (
+                smoothed[index] == 0.0
+                and thresholds.goal != 0
+                and (
+                    thresholds.hard_min is not None
+                    or thresholds.soft_min is not None
+                )
+            ):
                 result.append(0.0)
             else:
                 result.append(compute_r(smoothed[index], thresholds))

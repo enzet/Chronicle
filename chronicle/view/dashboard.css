@@ -8,7 +8,7 @@
   :root {
     --bg: #000000; --card: #1c1c1e; --text: #f5f5f7; --muted: #98989d;
     --sep: rgba(255, 255, 255, .09); --empty: rgba(255, 255, 255, .07);
-    --shadow: none; --link: #2997ff; --muscle: rgba(255, 255, 255, .16);
+    --shadow: none; --link: #2997ff; --inactive: #48484a; --muscle: rgba(255, 255, 255, .16);
   }
 }
 * { box-sizing: border-box; }
@@ -113,6 +113,10 @@ a { color: var(--link); text-decoration: none; }
 .bullet .goal {
   position: absolute; top: 50%; width: 3px; height: 3px;
   margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .bullet .goal { background: #000000; }
+  .heat .now { color: #000000; }
 }
 /* Today's value. */
 .bullet .mark {
