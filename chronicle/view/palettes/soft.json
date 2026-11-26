@@ -1,0 +1,12 @@
+{
+    "name": "Soft red, sand, sage",
+    "stops": [
+        "#d9534f",
+        "#e8a05c",
+        "#e9cf7a",
+        "#a9c98a",
+        "#5fa877"
+    ],
+    "inactive": "#cccccc",
+    "inactive_dark": "#48484a"
+}

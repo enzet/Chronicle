@@ -38,6 +38,9 @@ class Thresholds:
     goal: health ideal (reference line)
     soft_max: health max (green below, orange above)
     hard_max: dangerous max (red above)
+
+    Without `hard_min` and `soft_min`, values below the goal get the best
+    score; without `soft_max` and `hard_max`, values above it do.
     """
 
     hard_min: float | None = None
@@ -131,6 +134,9 @@ def compute_r(value: float, thresholds: Thresholds) -> float | None:
     if soft_min is not None and goal is not None and value < goal:
         denom = goal - soft_min
         return 2 + (value - soft_min) / denom if denom else 2
+    if goal is not None and value < goal:
+        # No minimum thresholds: values below the goal are not punished.
+        return 3
     if goal is not None and soft_max is not None and value < soft_max:
         denom = soft_max - goal
         return 2 + (soft_max - value) / denom if denom else 2

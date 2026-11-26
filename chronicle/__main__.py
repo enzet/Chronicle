@@ -183,6 +183,15 @@ def main() -> None:
         help="only print records that would be moved",
     )
 
+    dashboard_parser.add_argument(
+        "--palette",
+        metavar="NAME_OR_FILE",
+        help=(
+            "color scheme for scores: name of a built-in palette or path to"
+            " a JSON file, overrides `palette` in settings"
+        ),
+    )
+
     view_parser = sub_parsers.add_parser("view")
     view_parser.add_argument("--style", default="normal")
     view_parser.add_argument(
@@ -207,6 +216,14 @@ def main() -> None:
         metavar="FILE",
         default="output/scores.html",
         help="path to HTML file to write",
+    )
+    view_scores_parser.add_argument(
+        "--palette",
+        metavar="NAME_OR_FILE",
+        help=(
+            "color scheme for scores: name of a built-in palette or path to"
+            " a JSON file, overrides `palette` in settings"
+        ),
     )
 
     view_language_parser = view_sub_parsers.add_parser("language")
@@ -505,8 +522,14 @@ def main() -> None:
                     if arguments.settings
                     else Path.home() / "program" / "personal" / "settings.json"
                 )
+                from chronicle.view.palette import load_palette
+
+                settings = Settings(settings_path)
                 write_scores_html(
-                    timeline, Settings(settings_path), Path(arguments.output)
+                    timeline,
+                    settings,
+                    Path(arguments.output),
+                    load_palette(settings, arguments.palette),
                 )
 
             elif arguments.sub_command == "travel":
@@ -634,8 +657,15 @@ def main() -> None:
         )
 
         if arguments.output_html:
+            from chronicle.view.palette import load_palette
+
             Path(arguments.output_html).write_text(
-                generate_dashboard_html(timeline, settings), encoding="utf-8"
+                generate_dashboard_html(
+                    timeline,
+                    settings,
+                    load_palette(settings, arguments.palette),
+                ),
+                encoding="utf-8",
             )
         if arguments.output_md:
             Path(arguments.output_md).write_text(

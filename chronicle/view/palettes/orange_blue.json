@@ -1,0 +1,12 @@
+{
+    "name": "Orange to blue",
+    "stops": [
+        "#e66101",
+        "#fdb863",
+        "#f7f7f7",
+        "#b2abd2",
+        "#5e3c99"
+    ],
+    "inactive": "#cccccc",
+    "inactive_dark": "#48484a"
+}

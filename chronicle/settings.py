@@ -19,6 +19,11 @@ class Settings:
             with path.open() as f:
                 self._data = json.load(f)
 
+    @property
+    def path(self) -> Path:
+        """Path to the settings file."""
+        return self._path
+
     def get(self, key: str, default: Any = None) -> Any:
         """Return the value for *key*, or *default* if absent."""
         return self._data.get(key, default)

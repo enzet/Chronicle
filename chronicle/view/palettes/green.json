@@ -1,0 +1,12 @@
+{
+    "name": "Single green",
+    "stops": [
+        "#ebedf0",
+        "#9be9a8",
+        "#40c463",
+        "#30a14e",
+        "#216e39"
+    ],
+    "inactive": "#cccccc",
+    "inactive_dark": "#48484a"
+}

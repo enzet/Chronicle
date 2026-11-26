@@ -1,0 +1,12 @@
+{
+    "name": "Ocean",
+    "stops": [
+        "#0b1d51",
+        "#1f4e8c",
+        "#2f86b8",
+        "#4fc0c9",
+        "#a8ecd8"
+    ],
+    "inactive": "#cccccc",
+    "inactive_dark": "#48484a"
+}

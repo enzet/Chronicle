@@ -50,6 +50,12 @@ from chronicle.view.language import (
     LanguageMethodServiceData,
     methods,
 )
+from chronicle.view.palette import (
+    Palette,
+    load_palette,
+    score_color,
+    use_palette,
+)
 from chronicle.view.sport import SportViewer
 from chronicle.view.travel import CountryDays, count_days_by_place
 from chronicle.view.weight import UNDERWEIGHT_BMI, WeightViewer
@@ -836,28 +842,10 @@ _ATTENTION_THRESHOLD: float = 1.0
 _MAX_ATTENTION_ITEMS: int = 14
 _MAX_R: float = 3.0
 
-_SYSTEM_RED: tuple[int, int, int] = (255, 59, 48)
-_SYSTEM_ORANGE_RED: tuple[int, int, int] = (255, 120, 20)
-_SYSTEM_ORANGE: tuple[int, int, int] = (255, 149, 0)
-_SYSTEM_ORANGE_YELLOW: tuple[int, int, int] = (255, 170, 0)
-_SYSTEM_YELLOW: tuple[int, int, int] = (255, 204, 0)
-_SYSTEM_LIME: tuple[int, int, int] = (164, 214, 76)
-_SYSTEM_GREEN: tuple[int, int, int] = (52, 199, 89)
-
 _DISCRETE_R: dict[str, float] = {_GREEN: 3.0, _ORANGE: 1.5, _RED: 0.0}
 
 DASHBOARD_CSS_PATH: Path = Path(__file__).parent / "dashboard.css"
 DASHBOARD_JS_PATH: Path = Path(__file__).parent / "dashboard.js"
-
-
-def _mix(
-    a: tuple[int, int, int], b: tuple[int, int, int], t: float
-) -> tuple[int, int, int]:
-    return (
-        round(a[0] + (b[0] - a[0]) * t),
-        round(a[1] + (b[1] - a[1]) * t),
-        round(a[2] + (b[2] - a[2]) * t),
-    )
 
 
 INACTIVE_COLOR: str = "var(--inactive, #cccccc)"
@@ -868,17 +856,9 @@ Pages may redefine `--inactive`, e.g. for the dark mode.
 
 
 def r_color(r: float | None) -> str:
-    """Map a health score (0 to 3) to a palette color."""
-    if r is None or math.isnan(r):
-        return INACTIVE_COLOR
-    r = max(0.0, min(_MAX_R, r))
-    if r < 1:
-        rgb = _mix(_SYSTEM_RED, _SYSTEM_ORANGE_RED, r)
-    elif r < 2:  # noqa: PLR2004
-        rgb = _mix(_SYSTEM_ORANGE_YELLOW, _SYSTEM_YELLOW, r - 1)
-    else:
-        rgb = _mix(_SYSTEM_LIME, _SYSTEM_GREEN, r - 2)
-    return f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+    """Map a health score (0 to 3) to a color of the current palette."""
+    color: str | None = score_color(r)
+    return INACTIVE_COLOR if color is None else color
 
 
 def daily_r(metric: MetricData, days: int) -> list[float | None]:
@@ -2312,8 +2292,16 @@ def _reference_html(title: str, content: str, *, open_: bool = False) -> str:
     )
 
 
-def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
-    """Generate a self-contained minimalist HTML dashboard."""
+def generate_dashboard_html(
+    timeline: Timeline, settings: Settings, palette: Palette | None = None
+) -> str:
+    """Generate a self-contained minimalist HTML dashboard.
+
+    :param palette: color scheme for scores, the one from settings by default
+    """
+    if palette is None:
+        palette = load_palette(settings)
+    use_palette(palette)
     data: DashboardData = DashboardData(timeline, settings)
     sport_viewer: SportViewer = SportViewer(timeline, safe_exercises(settings))
     food_viewer: FoodViewer = FoodViewer(timeline)
@@ -2376,6 +2364,7 @@ def generate_dashboard_html(timeline: Timeline, settings: Settings) -> str:
     )
     languages_html: str = _languages_html(language_data(timeline))
     css: str = DASHBOARD_CSS_PATH.read_text(encoding="utf-8")
+    css += palette.get_css()
     script: str = DASHBOARD_JS_PATH.read_text(encoding="utf-8")
     references: str = (
         _reference_html(

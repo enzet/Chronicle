@@ -1,0 +1,12 @@
+{
+    "name": "Viridis",
+    "stops": [
+        "#440154",
+        "#3b528b",
+        "#21918c",
+        "#5ec962",
+        "#fde725"
+    ],
+    "inactive": "#cccccc",
+    "inactive_dark": "#48484a"
+}

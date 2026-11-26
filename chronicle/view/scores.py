@@ -19,6 +19,7 @@ from chronicle.view.dashboard import (
     daily_r,
     r_color,
 )
+from chronicle.view.palette import Palette, load_palette, use_palette
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
@@ -35,7 +36,7 @@ GROUP_GAP: int = 8
 _STYLE: str = """
 :root { --bg: #f5f5f7; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #000000; --inactive: #48484a; }
+  :root { --bg: #000000; }
 }
 body { margin: 0; padding: 16px; background: var(--bg); }
 .scroll { overflow-x: auto; }
@@ -48,12 +49,19 @@ def _score_text(r: float | None) -> str:
 
 
 def generate_scores_html(
-    timeline: Timeline, settings: Settings, start: date | None = None
+    timeline: Timeline,
+    settings: Settings,
+    start: date | None = None,
+    palette: Palette | None = None,
 ) -> str:
     """Return HTML page with daily scores of all metrics since `start`.
 
     :param start: first day, the start of the current year by default
+    :param palette: color scheme for scores, the one from settings by default
     """
+    if palette is None:
+        palette = load_palette(settings)
+    use_palette(palette)
     data: DashboardData = DashboardData(timeline, settings)
     today: date = (
         datetime.now().astimezone() - timedelta(hours=DAY_THRESHOLD)
@@ -100,7 +108,8 @@ def generate_scores_html(
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f"<title>Scores {start.year}</title><style>{_STYLE}</style></head>"
+        f"<title>Scores {start.year}</title>"
+        f"<style>{_STYLE}{palette.get_css()}</style></head>"
         f'<body><div class="scroll"><svg width="{width}" height="{height}"'
         f' viewBox="0 0 {width} {height}">{"".join(parts)}</svg></div>'
         "</body></html>"
@@ -108,10 +117,14 @@ def generate_scores_html(
 
 
 def write_scores_html(
-    timeline: Timeline, settings: Settings, output_path: Path
+    timeline: Timeline,
+    settings: Settings,
+    output_path: Path,
+    palette: Palette | None = None,
 ) -> None:
     """Write the scores page to `output_path`."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(
-        generate_scores_html(timeline, settings), encoding="utf-8"
+        generate_scores_html(timeline, settings, palette=palette),
+        encoding="utf-8",
     )

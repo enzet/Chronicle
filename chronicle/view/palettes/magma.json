@@ -1,0 +1,12 @@
+{
+    "name": "Magma",
+    "stops": [
+        "#000004",
+        "#51127c",
+        "#b73779",
+        "#fc8961",
+        "#fcfdbf"
+    ],
+    "inactive": "#cccccc",
+    "inactive_dark": "#48484a"
+}
