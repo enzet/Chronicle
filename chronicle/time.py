@@ -2,7 +2,7 @@
 
 import random
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 __author__ = "Sergey Vartanov"
@@ -24,12 +24,19 @@ DAYS_PER_YEAR: int = 365
 
 local_timezone = datetime.now().astimezone().tzinfo
 
+START_TIME: datetime = datetime.now(local_timezone)
+"""Moment Chronicle was started.  Open time spans of today, e.g. `13:00/`, are
+treated as finished at this moment."""
+
 
 @dataclass
 class Context:
     """Context for time parsing."""
 
     current_date: datetime | None = None
+
+    now: datetime | None = field(default_factory=lambda: START_TIME)
+    """Current moment: end of today's open time spans, e.g. `13:00/`."""
 
 
 @dataclass
@@ -361,6 +368,11 @@ class Time:
 
         self.is_assumed: bool = False
 
+        self.is_open: bool = False
+        """Whether the end is not specified, but assumed to be the current
+        moment, e.g. for `13:00/` of today.  Such time is written without the
+        end."""
+
         if "/" in code:
             start, end = code.split("/")
             if start:
@@ -403,11 +415,31 @@ class Time:
                 time.start = Moment.from_string(start_, context)
             if end_:
                 time.end = Moment.from_string(end_, context)
+            elif context and context.now:
+                time.close(context.now)
             return time
 
         time.start = time.end = Moment.from_string(code, context)
 
         return time
+
+    def close(self, now: datetime) -> None:
+        """Treat open time span of today as finished now.
+
+        E.g. `13:00/` is treated as `13:00/14:00` if now is 14:00.  Time spans
+        of other days, without hours, or starting in the future stay open.
+        """
+        if (
+            self.start is None
+            or self.end is not None
+            or self.start.hour is None
+        ):
+            return
+        start: datetime | None = self.start.get_lower()
+        if start is None or start.date() != now.date() or start > now:
+            return
+        self.end = Moment(now.year, now.month, now.day, now.hour, now.minute)
+        self.is_open = True
 
     def __str__(self) -> str:
         return self.to_pseudo_edtf()
@@ -420,7 +452,11 @@ class Time:
         return (
             (self.start.to_pseudo_edtf() if self.start else "")
             + "/"
-            + (self.end.to_pseudo_edtf() if self.end else "")
+            + (
+                self.end.to_pseudo_edtf()
+                if self.end and not self.is_open
+                else ""
+            )
         )
 
     def to_string(self) -> str:
@@ -447,7 +483,11 @@ class Time:
         return (
             (self.start.to_pseudo_edtf_time() if self.start else "")
             + "/"
-            + (self.end.to_pseudo_edtf_time() if self.end else "")
+            + (
+                self.end.to_pseudo_edtf_time()
+                if self.end and not self.is_open
+                else ""
+            )
         )
 
     def has_hours(self) -> bool:

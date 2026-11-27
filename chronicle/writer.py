@@ -81,7 +81,11 @@ def format_time(time: Time, day: date) -> str | None:
     return (
         (format_moment(time.start, day) if time.start else "")
         + "/"
-        + (format_moment(time.end, day) if time.end else "")
+        + (
+            format_moment(time.end, day)
+            if time.end and not time.is_open
+            else ""
+        )
     )
 
 

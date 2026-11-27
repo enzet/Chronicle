@@ -1,8 +1,15 @@
 """Tests for time."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from chronicle.time import DELTA_PATTERN, INTERVAL_PATTERN, Time, parse_delta
+from chronicle.time import (
+    DELTA_PATTERN,
+    INTERVAL_PATTERN,
+    Context,
+    Time,
+    local_timezone,
+    parse_delta,
+)
 
 __author__ = "Sergey Vartanov"
 __email__ = "me@enzet.ru"
@@ -134,3 +141,36 @@ def test_parse_delta_with_hours() -> None:
 
     assert parse_delta("1:00:00").seconds == 60 * 60
     assert parse_delta("10:00:00").seconds == 10 * 60 * 60
+
+
+NOW: datetime = datetime(2026, 11, 27, 14, 0, 30, tzinfo=local_timezone)
+
+
+def test_open_time_span_of_today() -> None:
+    """Test that open time span of today is treated as finished now."""
+
+    time: Time = Time.from_string("13:00/", Context(current_date=NOW, now=NOW))
+
+    assert time.get_duration() == timedelta(hours=1).total_seconds()
+    assert time.is_open
+    assert time.to_pseudo_edtf() == "2026-11-27T13:00/"
+
+
+def test_open_time_span_of_other_day() -> None:
+    """Test that open time span of not today is kept open."""
+
+    context: Context = Context(
+        current_date=datetime(2026, 11, 26, tzinfo=local_timezone), now=NOW
+    )
+    time: Time = Time.from_string("13:00/", context)
+
+    assert time.end is None
+    assert not time.is_open
+
+
+def test_open_time_span_in_future() -> None:
+    """Test that open time span starting after now is kept open."""
+
+    time: Time = Time.from_string("15:00/", Context(current_date=NOW, now=NOW))
+
+    assert time.end is None
