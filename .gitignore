@@ -6,6 +6,7 @@
 Chronicle.egg-info
 __pycache__
 build.sh
+build/
 cache
 commands.txt
 doc/
