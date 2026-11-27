@@ -91,6 +91,10 @@ Here `.en` is the audio language and `subs: ru` the subtitle language;
 records are rewritten, e.g. by `fmt` or `collect`, a prefix stays with its
 value.
 
+Any event accepts a place after `at`, e.g. `sleep at @home` or `program
+@chronicle at office` (`watch` uses `place:`, because `at` is often a part of
+video titles).
+
 ### Recurrence
 
 Any task or planned event may repeat: `every: <period>`.

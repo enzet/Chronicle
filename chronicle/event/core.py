@@ -16,7 +16,7 @@ from chronicle.errors import (
     SourceLocation,
 )
 from chronicle.keys import format_value
-from chronicle.objects.core import Objects, camel_to_snake
+from chronicle.objects.core import Objects, Place, camel_to_snake
 from chronicle.summary.core import Summary
 from chronicle.time import Time, Timedelta
 from chronicle.value import Interval, Recurrence, Tags
@@ -61,6 +61,9 @@ class Event:
     fields: dict[str, Any] = field(default_factory=dict)
     """Values of user-defined keys, see `chronicle.keys`."""
 
+    place: Place | None = None
+    """Place where the event occurred: `at @home`."""
+
     location: SourceLocation | None = field(
         default=None, compare=False, repr=False
     )
@@ -70,9 +73,18 @@ class Event:
     def __post_init__(self) -> None:
         assert self.time
 
-    arguments: ClassVar[Arguments] = Arguments(
-        ["event"], "event"
-    ).add_class_argument("tags", Tags)
+    arguments: ClassVar[Arguments] = (
+        Arguments(["event"], "event")
+        .add_class_argument("tags", Tags)
+        .add_object_argument("place", Place)
+    )
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Make every event class accept a place, e.g. `at @home`."""
+        super().__init_subclass__(**kwargs)
+        arguments: Arguments | None = cls.__dict__.get("arguments")
+        if arguments and all(x.key != "place" for x in arguments.arguments):
+            arguments.add_object_argument("place", Place)
 
     check_duplicates: ClassVar[bool] = True
     """Whether two events of this type with the same main argument cannot

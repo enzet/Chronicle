@@ -842,3 +842,23 @@ def test_alias_is_shared_between_files(tmp_path: Path) -> None:
     load_file(timeline, events)
     assert len(timeline.events) == 1
     assert isinstance(timeline.events[0], RunEvent)
+
+
+def test_place_of_any_event() -> None:
+    """Test that every event accepts a place with the `at` prefix."""
+
+    timeline: Timeline = parse(
+        "home my_home = Home\nproject chronicle = Chronicle\n"
+        "2022-01-01T13:00:00/2022-01-01T14:00:00 program @chronicle at @my_home"
+        "\n2022-01-02T00:00:00/2022-01-02T08:00:00 sleep at office"
+    )
+    program, sleep = timeline.events
+
+    assert isinstance(program, ProgramEvent)
+    assert program.place is timeline.objects.objects["my_home"]
+    assert program.to_command() == "program @chronicle at @my_home"
+
+    assert isinstance(sleep, SleepEvent)
+    assert sleep.place is not None
+    assert sleep.place.to_reference() == "office"
+    assert sleep.to_command() == "sleep at office"
