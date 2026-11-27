@@ -1,0 +1,13 @@
+{
+    "name": "Red, yellow, green",
+    "stops": [
+        [0, "#ff3b30"],
+        [1, "#ff7814"],
+        [1, "#ffaa00"],
+        [2, "#ffcc00"],
+        [2, "#444444"],
+        [3, "#000000"]
+    ],
+    "inactive": "#cccccc",
+    "inactive_dark": "#48484a"
+}

@@ -380,6 +380,31 @@ def main() -> None:
 
     view_sub_parsers.add_parser("weight")
 
+    view_people_parser = view_sub_parsers.add_parser(
+        "people", help="graph of persons, relations, and organizations"
+    )
+    view_people_parser.add_argument(
+        "--output",
+        metavar="FILE",
+        default="people.svg",
+        help="path to SVG file to save the graph to",
+    )
+    view_people_parser.add_argument(
+        "--all",
+        action="store_true",
+        help="also draw persons and organizations without relations",
+    )
+    view_people_parser.add_argument(
+        "--no-organizations",
+        action="store_true",
+        help="do not draw organizations",
+    )
+    view_people_parser.add_argument(
+        "--names",
+        action="store_true",
+        help="write names under avatars",
+    )
+
     arguments: argparse.Namespace = argument_parser.parse_args(sys.argv[1:])
 
     if arguments.logging == "info":
@@ -591,6 +616,17 @@ def main() -> None:
                 from chronicle.view.presence import PresenceViewer
 
                 PresenceViewer(timeline).process_command(console, arguments)
+
+            elif arguments.sub_command == "people":
+                from chronicle.view.people import write_people_graph
+
+                write_people_graph(
+                    timeline.objects,
+                    Path(arguments.output),
+                    include_isolated=arguments.all,
+                    include_organizations=not arguments.no_organizations,
+                    show_names=arguments.names,
+                )
 
             elif arguments.sub_command == "weight":
                 from chronicle.settings import Settings

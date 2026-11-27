@@ -16,6 +16,7 @@ from chronicle.errors import (
     ChronicleArgumentError,
     ChronicleModelError,
     ChronicleObjectNotFoundError,
+    ChronicleObjectTypeError,
     ChronicleParseError,
     ChronicleUnknownTypeError,
 )
@@ -566,6 +567,92 @@ PHONE_PATTERN: re.Pattern = re.compile(r"\+\d+")
 """Phone number in international format: `+` followed by digits."""
 
 
+REFERENCES_PATTERN: re.Pattern = re.compile(r"@[a-zA-Z0-9_]+(,@[a-zA-Z0-9_]+)*")
+"""Comma-separated object references, e.g. `@alice,@bob`."""
+
+
+def parse_references(value: str) -> list[str]:
+    """Get object identifiers from comma-separated references `@a,@b`."""
+    if not REFERENCES_PATTERN.fullmatch(value):
+        message: str = (
+            f"Expected comma-separated object references `@a,@b`, got "
+            f"`{value}`."
+        )
+        raise ChronicleArgumentError(message, token=value)
+    return [x.removeprefix("@") for x in value.split(",")]
+
+
+def format_references(objects: list[Object] | list[str]) -> str:
+    """Get comma-separated references `@a,@b` to objects or identifiers."""
+    return ",".join(
+        f"@{x}" if isinstance(x, str) else x.to_reference() for x in objects
+    )
+
+
+@dataclass
+class Organization(Object):
+    """Organization: university, school, company, etc."""
+
+    name: str | None = None
+    """Name of the organization."""
+
+    arguments: ClassVar[Arguments] = Arguments(
+        ["org", "organization"], "org"
+    ).add(Argument("name"))
+
+    @classmethod
+    @override
+    def from_value(cls, value: str) -> Self:
+        return cls("", name=value)
+
+    @override
+    def to_string(self) -> str:
+        return unwrap_language(self.name) or self.id
+
+
+def load_organizations(value: str, objects: "Objects") -> list[Organization]:
+    """Get declared organizations from references `@a,@b`."""
+    organizations: list[Organization] = []
+    for id_ in parse_references(value):
+        object_: Object = objects.get_object(id_)
+        if not isinstance(object_, Organization):
+            raise ChronicleObjectTypeError(id_, type(object_), Organization)
+        organizations.append(object_)
+    return organizations
+
+
+@dataclass(frozen=True)
+class Relation:
+    """Kind of relation between two persons."""
+
+    kind: str
+    """Relation identifier, e.g. `friend`."""
+
+    prefix: str
+    """Argument prefix, e.g. `friends:`."""
+
+    inverse: str | None = None
+    """Kind of the same relation seen from the other person: `child` for
+    `parent`.  `None` for symmetric relations, like `friend`."""
+
+
+RELATIONS: dict[str, Relation] = {
+    x.kind: x
+    for x in [
+        Relation("friend", "friends:"),
+        Relation("partner", "partner:"),
+        Relation("relative", "relatives:"),
+        Relation("parent", "parents:", inverse="child"),
+        Relation("child", "children:", inverse="parent"),
+        Relation("sibling", "siblings:"),
+        Relation("colleague", "colleagues:"),
+        Relation("acquaintance", "knows:"),
+    ]
+}
+"""Relations between persons by kind, e.g.
+`person @john = John friends: @nina,@dasha parents: @mary`."""
+
+
 @dataclass
 class Person(Object):
     """Real human."""
@@ -585,6 +672,15 @@ class Person(Object):
     social: dict[str, str] = field(default_factory=dict)
     """Identifiers in social networks and messengers by the network key from
     `SOCIAL_NETWORKS`, e.g. `{"telegram": "alice"}`."""
+
+    organizations: list[Organization] = field(default_factory=list)
+    """Organizations the person is related to: studies or works at, etc."""
+
+    relations: dict[str, list[str]] = field(default_factory=dict)
+    """Identifiers of related persons by relation kind from `RELATIONS`, e.g.
+    `{"friend": ["nina", "dasha"]}`.  Identifiers are stored instead of
+    objects, because related persons may be declared later, see
+    `get_related`."""
 
     prefix: ClassVar[str | None] = "with"
     arguments: ClassVar[Arguments] = (
@@ -611,11 +707,51 @@ class Person(Object):
                 extractors=[lambda groups: groups(0)],
             )
         )
+        .add(
+            Argument(
+                "organizations",
+                prefix="org:",
+                loader=load_organizations,
+                command_printer=format_references,
+                value_class=Organization,
+            )
+        )
+        .add(
+            Argument(
+                "relations",
+                keyed_prefixes={x.prefix: x.kind for x in RELATIONS.values()},
+                loader=lambda value, _: parse_references(value),
+                command_printer=format_references,
+            )
+        )
     )
 
     @classmethod
     def from_value(cls, value: str) -> Self:
         return cls("", name=value)
+
+    def get_related(
+        self, objects: "Objects", kind: str | None = None
+    ) -> list["Person"]:
+        """Get declared persons related to the person.
+
+        :param kind: relation kind from `RELATIONS`, e.g. `friend`; all
+            relations if not specified
+        :raises ChronicleObjectNotFoundError: if a person is not declared
+        :raises ChronicleObjectTypeError: if a related object is not a person
+        """
+        ids: list[str] = (
+            self.relations.get(kind, [])
+            if kind
+            else [x for ids in self.relations.values() for x in ids]
+        )
+        related: list[Person] = []
+        for id_ in ids:
+            object_: Object = objects.get_object(id_)
+            if not isinstance(object_, Person):
+                raise ChronicleObjectTypeError(id_, type(object_), Person)
+            related.append(object_)
+        return related
 
     @override
     def to_string(self) -> str:

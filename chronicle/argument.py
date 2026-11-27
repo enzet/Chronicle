@@ -510,7 +510,10 @@ class Arguments:
             if argument.keyed_prefixes:
                 values: dict[str, Any] = getattr(value, argument.key)
                 parts += [
-                    f"{prefix} {self._to_token(str(values[name]))}"
+                    f"{prefix} "
+                    + self._to_token(
+                        self._value_to_command_string(argument, values[name])
+                    )
                     for prefix, name in argument.keyed_prefixes.items()
                     if name in values
                 ]

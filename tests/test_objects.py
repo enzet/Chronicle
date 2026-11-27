@@ -3,6 +3,7 @@
 import pytest
 
 from chronicle.errors import (
+    ChronicleError,
     ChronicleObjectNotFoundError,
     ChronicleObjectTypeError,
     ChronicleParseError,
@@ -27,6 +28,7 @@ from chronicle.objects.core import (
     Object,
     Objects,
     Opera,
+    Organization,
     Paper,
     Person,
     Place,
@@ -295,6 +297,68 @@ def test_person_from_value() -> None:
     """`from_value` creates a Person with the given name."""
     p = Person.from_value("Alice")
     assert p.name == "Alice"
+
+
+def test_person_organizations_and_relations() -> None:
+    """Person refers to declared organizations and to friends."""
+    timeline: Timeline = parse(
+        'org @msu = "Lomonosov Moscow State University"\n'
+        'org @school27 = "School 27"\n'
+        "person @john = John org: @msu friends: @nina,@dasha\n"
+        "person @peter = Peter org: @msu,@school27\n"
+        "person @nina = Nina friends: @john\n"
+        "person @dasha = Dasha"
+    )
+    objects: Objects = timeline.objects
+    john: Person = objects.get_object("john")
+    peter: Person = objects.get_object("peter")
+    msu: Organization = objects.get_object("msu")
+
+    assert msu.name == "Lomonosov Moscow State University"
+    assert john.organizations == [msu]
+    assert peter.organizations == [msu, objects.get_object("school27")]
+    assert john.relations == {"friend": ["nina", "dasha"]}
+    assert [x.name for x in john.get_related(objects)] == ["Nina", "Dasha"]
+    assert john.to_command() == "John org: @msu friends: @nina,@dasha"
+    assert peter.to_command() == "Peter org: @msu,@school27"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "person @alice = Alice org: @bob",
+        "person @alice = Alice org: @unknown",
+        "person @alice = Alice org: msu",
+        "person @alice = Alice friends: bob",
+    ],
+)
+def test_person_wrong_references(command: str) -> None:
+    """Organizations should be declared, references should start with `@`."""
+    with pytest.raises(ChronicleError):
+        parse(f"person @bob = Bob\n{command}")
+
+
+def test_person_friend_is_not_person() -> None:
+    """Friends should be persons."""
+    timeline: Timeline = parse(
+        "org @msu = MSU\nperson @alice = Alice friends: @msu"
+    )
+    alice: Person = timeline.objects.get_object("alice")
+    with pytest.raises(ChronicleObjectTypeError):
+        alice.get_related(timeline.objects)
+
+
+def test_person_relations_round_trip() -> None:
+    """All relation kinds are parsed and written back."""
+    command: str = (
+        "John friends: @a,@b partner: @c relatives: @d parents: @e,@f "
+        "children: @g siblings: @h colleagues: @i knows: @j"
+    )
+    timeline: Timeline = parse(f"person @john = {command}")
+    john: Person = timeline.objects.get_object("john")
+    assert john.relations["parent"] == ["e", "f"]
+    assert john.relations["acquaintance"] == ["j"]
+    assert john.to_command() == command
 
 
 # Service.
