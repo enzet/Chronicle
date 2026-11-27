@@ -923,6 +923,9 @@ class ProgramEvent(Event):
     duration: Timedelta | None = None
     """Duration of programming session."""
 
+    service: Service | None = None
+    """Service used for programming, e.g. an AI assistant."""
+
     arguments: ClassVar[Arguments] = (
         Arguments(["program"], "program")
         .add_object_argument("project", Project, is_insert=True)
@@ -935,6 +938,7 @@ class ProgramEvent(Event):
         )
         .add_class_argument("language", ProgrammingLanguage)
         .add_class_argument("duration", Timedelta)
+        .add_object_argument("service", Service)
         .add_class_argument("tags", Tags)
     )
 

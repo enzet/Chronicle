@@ -862,3 +862,18 @@ def test_place_of_any_event() -> None:
     assert sleep.place is not None
     assert sleep.place.to_reference() == "office"
     assert sleep.to_command() == "sleep at office"
+
+
+def test_program_service() -> None:
+    """Test program command with a service."""
+
+    timeline: Timeline = parse(
+        "project chronicle = Chronicle\nservice claude = Claude\n"
+        "2022-01-01T13:00:00/2022-01-01T14:00:00 program @chronicle"
+        " using @claude"
+    )
+    (event,) = timeline.events
+
+    assert isinstance(event, ProgramEvent)
+    assert event.service is timeline.objects.objects["claude"]
+    assert event.to_command() == "program @chronicle using @claude"
