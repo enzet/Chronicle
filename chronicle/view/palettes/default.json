@@ -8,6 +8,6 @@
         [2, "#a4d64c"],
         [3, "#34c759"]
     ],
-    "inactive": "#cccccc",
+    "inactive": "#eeeeee",
     "inactive_dark": "#48484a"
 }

@@ -5,6 +5,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -38,8 +39,15 @@ BAR_CAPTION_MIN_RATIO: float = 0.05
 MAX_GOAL_ROWS: int = 5
 
 
-with (Path.home() / ".config" / "machina" / "config.yml").open() as input_file:
-    CONFIG: dict[str, Any] = yaml.safe_load(input_file)
+CONFIG_PATH: Path = Path.home() / ".config" / "machina" / "config.yml"
+
+
+@cache
+def load_config() -> dict[str, Any]:
+    """Load user configuration lazily, so that importing doesn't require it."""
+    with CONFIG_PATH.open() as input_file:
+        config: dict[str, Any] = yaml.safe_load(input_file)
+    return config
 
 
 @dataclass
@@ -887,8 +895,9 @@ class LanguageLearningViewer:
         print()
 
     def print_category_goals(self, data: LanguageMethodServiceData) -> None:
+        config: dict[str, Any] = load_config()
         priority: list[Language] = [
-            Language(language) for language in CONFIG["language"]["priority"]
+            Language(language) for language in config["language"]["priority"]
         ]
 
         ratio = 1.0
@@ -897,7 +906,7 @@ class LanguageLearningViewer:
         for language in priority:
             total_ratio += ratio
             language_ratios[language] = ratio
-            ratio *= CONFIG["language"]["ratio"]
+            ratio *= config["language"]["ratio"]
 
         # Hour goal for the first priority language is
         # `overall_total / total_ratio`.
@@ -917,7 +926,7 @@ class LanguageLearningViewer:
             data.get_language_category_data()
         )
         category_ratios: dict[Language, dict[LanguageCategory, float]] = {}
-        category_ratios_config: dict[str, dict[str, int]] = CONFIG["language"][
+        category_ratios_config: dict[str, dict[str, int]] = config["language"][
             "category_ratios"
         ]
         for (
